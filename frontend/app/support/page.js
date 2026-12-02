@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { LifeBuoy, ShoppingBag, Store, MessageCircleQuestion, Phone, Printer, Lightbulb, BookOpen, Mail, ArrowRight, Building2 } from 'lucide-react';
 import { useLanguage } from '../../src/lib/i18n';
 import { HERO_IMAGE } from '../../src/lib/catalog';
+import { joinForSpeech } from '../../src/lib/speech';
+import ListenButton from '../../src/components/ListenButton';
 import Reveal from '../../src/components/Reveal';
 import { PageArt } from '../../src/components/Art';
 
@@ -28,6 +30,9 @@ function WithLabels({ text, labels }) {
     return part;
   });
 }
+
+// The same text with {placeholders} swapped for their button names, for reading aloud
+const plainText = (text, labels) => text.replace(/\{(\w+)\}/g, (_, key) => labels[key] || '');
 
 const TONES = {
   blue: { tile: 'from-brand-500 to-brand-700 shadow-brand-600/25', badge: 'bg-brand-50 text-brand-700 ring-brand-100', ring: 'ring-brand-200' },
@@ -124,6 +129,14 @@ function Guide({ id, icon: Icon, title, chapters, labels, tipLabel, tone = 'gree
                   </span>
                   <span className="pt-0.5">{chapter.title}</span>
                 </h3>
+                <ListenButton
+                  size="sm"
+                  className="mt-3 sm:pl-10 print:hidden"
+                  label={chapter.title}
+                  text={() =>
+                    joinForSpeech([chapter.title, ...chapter.steps.map((step) => plainText(step, labels)), chapter.tip && `${tipLabel}: ${plainText(chapter.tip, labels)}`])
+                  }
+                />
 
                 <ol className="mt-4 space-y-3 sm:pl-10">
                   {chapter.steps.map((step, stepIndex) => (
