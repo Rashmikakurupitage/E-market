@@ -22,6 +22,7 @@ import ConfirmDialog from '../../src/components/ConfirmDialog';
 import WhatsAppIcon from '../../src/components/WhatsAppIcon';
 import DashboardSidebar from '../../src/components/DashboardSidebar';
 import AdminOverview from '../../src/components/AdminOverview';
+import AdminActivityLog from '../../src/components/AdminActivityLog';
 import { allWallpapers, shownWallpapers, BUILTIN_WALLPAPERS } from '../../src/lib/siteImage';
 import { Field, inputClass, primaryButtonClass } from '../../src/components/form';
 import AdminLearningCourses from '../../src/components/AdminLearningCourses';
@@ -559,6 +560,8 @@ function AdminsPanel({ onChanged, onAuthError }) {
           </ul>
         )}
       </section>
+
+      {viewerIsPrimary && <AdminActivityLog onAuthError={onAuthError} />}
 
       {toRemove && (
         <ConfirmDialog

@@ -25,6 +25,7 @@ const jwt = require('jsonwebtoken');
 const prisma = require('../config/db');
 const authMiddleware = require('../middlewares/authmiddleware');
 const { clearSessionCookies, getCsrfToken } = require('../utils/authCookies');
+const auditLog = require('../utils/auditLog');
 
 const createAuthLimiter = (limit, windowMs) => rateLimit({
   windowMs,
@@ -60,6 +61,9 @@ router.post('/logout', async (req, res) => {
         where: { id: decoded.userId, sessionVersion: decoded.sessionVersion ?? 0 },
         data: { sessionVersion: { increment: 1 } }
       });
+      if (decoded.role === 'SUPER_ADMIN') {
+        await auditLog.record({ req, adminUserId: decoded.userId, action: 'ADMIN_LOGOUT' });
+      }
     } catch (error) {
       // An expired or invalid token is already unusable; just clear the cookies.
       if (error.name !== 'JsonWebTokenError' && error.name !== 'TokenExpiredError' && error.name !== 'NotBeforeError') {

@@ -953,3 +953,28 @@ exports.deleteProduct = async (req, res) => {
     serverError(res, 'ADMIN_PRODUCT_DELETE_ERROR:', error);
   }
 };
+
+// Admin activity log (newest first). Only the primary admin can read it, 50 rows at a time.
+// ?before=<ISO date> loads older rows; ?adminUserId= or ?targetId= narrows the list.
+exports.listAuditLog = async (req, res) => {
+  try {
+    const viewer = await prisma.adminProfile.findUnique({ where: { userId: req.user.userId }, select: { isPrimary: true } });
+    if (!viewer?.isPrimary) {
+      return res.status(403).json({ code: 'PRIMARY_ADMIN_ONLY', message: 'Only the primary admin can view the activity log.' });
+    }
+
+    const take = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
+    const before = req.query.before ? new Date(String(req.query.before)) : null;
+    const where = {};
+    if (before && !Number.isNaN(before.getTime())) where.createdAt = { lt: before };
+    if (req.query.adminUserId) where.adminUserId = String(req.query.adminUserId);
+    if (req.query.targetId) where.targetId = String(req.query.targetId);
+
+    const entries = await prisma.adminAuditLog.findMany({ where, orderBy: { createdAt: 'desc' }, take });
+    res.set('Cache-Control', 'no-store');
+    res.json({ entries, hasMore: entries.length === take });
+  } catch (error) {
+    console.error('AUDIT_LOG_LIST_ERROR:', error);
+    res.status(500).json({ message: 'Server error.' });
+  }
+};
