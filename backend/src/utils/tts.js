@@ -119,28 +119,46 @@ async function synthAzure(text, lang) {
   return Buffer.from(await response.arrayBuffer());
 }
 
+// Two public addresses for the same Google voice; if one refuses, the other is tried
+const GOOGLE_ENDPOINTS = [
+  { url: 'https://translate.google.com/translate_tts', client: 'tw-ob' },
+  { url: 'https://translate.googleapis.com/translate_tts', client: 'gtx' },
+];
+
+async function googlePiece(piece, index, total, lang) {
+  const problems = [];
+  for (const endpoint of GOOGLE_ENDPOINTS) {
+    const params = new URLSearchParams({
+      ie: 'UTF-8',
+      client: endpoint.client,
+      tl: LANGS[lang].google,
+      q: piece,
+      total: String(total),
+      idx: String(index),
+      textlen: String(piece.length),
+    });
+    try {
+      const response = await fetchWithTimeout(`${endpoint.url}?${params}`, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+          Accept: 'audio/mpeg, audio/*;q=0.9, */*;q=0.5',
+        },
+      });
+      const type = response.headers.get('content-type') || '';
+      if (response.ok && type.includes('audio')) return Buffer.from(await response.arrayBuffer());
+      problems.push(`${new URL(endpoint.url).hostname} answered ${response.status} ${type}`);
+    } catch (error) {
+      problems.push(`${new URL(endpoint.url).hostname}: ${error.cause?.code || error.name || error.message}`);
+    }
+  }
+  throw new Error(`Google voice failed (${problems.join('; ')})`);
+}
+
 async function synthGoogle(text, lang) {
   const pieces = splitText(text, GOOGLE_PIECE);
   const parts = [];
   for (let i = 0; i < pieces.length; i += 1) {
-    const params = new URLSearchParams({
-      ie: 'UTF-8',
-      client: 'tw-ob',
-      tl: LANGS[lang].google,
-      q: pieces[i],
-      total: String(pieces.length),
-      idx: String(i),
-      textlen: String(pieces[i].length),
-    });
-    const response = await fetchWithTimeout(`https://translate.google.com/translate_tts?${params}`, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36',
-        Referer: 'https://translate.google.com/',
-      },
-    });
-    const type = response.headers.get('content-type') || '';
-    if (!response.ok || !type.includes('audio')) throw new Error(`Google voice answered ${response.status}`);
-    parts.push(Buffer.from(await response.arrayBuffer()));
+    parts.push(await googlePiece(pieces[i], i, pieces.length, lang));
   }
   // MP3 files are a series of frames, so pieces can simply be joined
   return Buffer.concat(parts);

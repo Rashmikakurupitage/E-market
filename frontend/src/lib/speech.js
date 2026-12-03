@@ -167,6 +167,24 @@ function playPiece(audio, src, myRun) {
   });
 }
 
+// After a failure, asks the server once more to find out why, so the button can say what to fix
+export async function diagnoseServerVoice(lang = 'si') {
+  try {
+    const response = await fetch(ttsUrl(lang, lang === 'si' ? 'ආයුබෝවන්' : lang === 'ta' ? 'வணக்கம்' : 'Hello'), { cache: 'no-store' });
+    if (response.ok) return 'play-blocked';
+    if (response.status === 404) return 'backend-old';
+    if (response.status === 429) return 'busy';
+    let code = '';
+    try {
+      code = (await response.json())?.code || '';
+    } catch {}
+    if (code === 'TTS_OFF' || code === 'TTS_NOT_CONFIGURED') return 'voice-off';
+    return 'voice-blocked';
+  } catch {
+    return 'no-server';
+  }
+}
+
 async function speakWithServer(chunks, lang, myRun) {
   const audio = getAudio();
   const urls = chunks.map((chunk) => ttsUrl(lang, chunk));
@@ -280,7 +298,8 @@ export function stopSpeaking() {
   if (state.speakingId !== null || state.loadingId !== null) setState({ speakingId: null, loadingId: null });
 }
 
-// Speaks `text` in the site language. Resolves to 'ok', 'no-voice', 'unsupported' or 'error'.
+// Speaks `text` in the site language. Resolves to 'ok', or 'no-voice:<reason>' when neither the server nor the
+// device could speak (reason: no-server, backend-old, voice-blocked, voice-off, busy or play-blocked).
 // Call it straight from a button press (no await before it), so phones allow the sound to start.
 export async function speak(text, lang, id) {
   stopSpeaking();
@@ -294,6 +313,11 @@ export async function speak(text, lang, id) {
   if (server.status === 'failed' && run === myRun) {
     // No internet or the server voice is off: carry on with the device's own voice
     result = await speakWithDevice(chunks.slice(server.played), lang, myRun);
+    if (result !== 'ok' && run === myRun) {
+      const reason = await diagnoseServerVoice(lang);
+      if (typeof console !== 'undefined') console.warn(`[Listen] server voice failed: ${reason}`);
+      result = `no-voice:${reason}`;
+    }
   }
   if (run === myRun) setState({ speakingId: null, loadingId: null });
   return result;
