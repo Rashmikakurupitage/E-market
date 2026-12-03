@@ -96,7 +96,7 @@ function SellerLine({ product }) {
 
 // Full details in a pop-up: big picture, description, seller and contact actions
 function QuickView({ product, onClose }) {
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const session = useSession();
   const s = t.store;
   const example = isExample(product);
@@ -257,8 +257,8 @@ function QuickView({ product, onClose }) {
             className="mt-4"
             label={product.title}
             text={() => {
-              const rupees = { si: 'රුපියල්', ta: 'ரூபாய்' }[lang] || 'rupees';
-              const price = formatPrice(product.discount?.salePrice ?? product.price)?.replace('LKR', rupees) || t.priceOnRequest;
+              // "LKR 2,800" is read as "2800 rupees" in the chosen language (see cleanForSpeech)
+              const price = formatPrice(product.discount?.salePrice ?? product.price) || t.priceOnRequest;
               return joinForSpeech([product.title, price, product.description, seller.businessName && `${s.soldBy}: ${seller.businessName}`, seller.district]);
             }}
           />

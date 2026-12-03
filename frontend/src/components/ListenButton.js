@@ -1,9 +1,9 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { Square, Volume2 } from 'lucide-react';
+import { LoaderCircle, Square, Volume2 } from 'lucide-react';
 import { useLanguage } from '../lib/i18n';
-import { speak, speechSupported, stopSpeaking, useSpeakingId } from '../lib/speech';
+import { speak, speechSupported, stopSpeaking, useLoadingId, useSpeakingId } from '../lib/speech';
 import { useHydrated } from '../lib/auth';
 
 const TEXT = {
@@ -11,7 +11,8 @@ const TEXT = {
     listen: 'Listen',
     stop: 'Stop',
     listenTo: 'Read this aloud',
-    noVoice: 'This phone or computer has no English voice. Turn on a voice in your device settings (Text-to-speech).',
+    loading: 'Loading the voice...',
+    noVoice: 'Could not load the voice. Please check your internet connection and try again.',
     unsupported: 'Reading aloud does not work in this browser. Try Google Chrome.',
     error: 'Could not read this aloud. Please try again.',
   },
@@ -19,8 +20,8 @@ const TEXT = {
     listen: 'අහන්න',
     stop: 'නවත්වන්න',
     listenTo: 'මෙය කියවා අහන්න',
-    noVoice:
-      'මෙම උපාංගයේ සිංහල හඬක් නැත. දුරකථනයේ Settings > Text-to-speech > Google හි "සිංහල" හඬ බාගත කරන්න.',
+    loading: 'හඬ ලැබෙමින්...',
+    noVoice: 'සිංහල හඬ ලබා ගැනීමට නොහැකි විය. අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
     unsupported: 'මෙම බ්‍රව්සරයේ කියවා දීම ක්‍රියා නොකරයි. Google Chrome භාවිතා කරන්න.',
     error: 'කියවා දීමට නොහැකි විය. නැවත උත්සාහ කරන්න.',
   },
@@ -28,8 +29,8 @@ const TEXT = {
     listen: 'கேளுங்கள்',
     stop: 'நிறுத்து',
     listenTo: 'இதை உரக்கப் படிக்கவும்',
-    noVoice:
-      'இந்தச் சாதனத்தில் தமிழ் குரல் இல்லை. தொலைபேசியின் Settings > Text-to-speech > Google இல் "தமிழ்" குரலைப் பதிவிறக்கவும்.',
+    loading: 'குரல் ஏற்றப்படுகிறது...',
+    noVoice: 'தமிழ் குரலைப் பெற முடியவில்லை. இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.',
     unsupported: 'இந்த உலாவியில் உரக்கப் படித்தல் இயங்காது. Google Chrome ஐப் பயன்படுத்தவும்.',
     error: 'படிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
   },
@@ -46,7 +47,9 @@ export default function ListenButton({ text, size = 'md', label, className = '' 
   const speakingId = useSpeakingId();
   const hydrated = useHydrated();
   const [problem, setProblem] = useState('');
+  const loadingId = useLoadingId();
   const speaking = speakingId === id;
+  const loading = speaking && loadingId === id;
 
   // Hidden until the page has loaded in the browser, and on browsers that can't speak at all
   if (!hydrated || !speechSupported()) return null;
@@ -58,6 +61,7 @@ export default function ListenButton({ text, size = 'md', label, className = '' 
       return;
     }
     const value = typeof text === 'function' ? text() : text;
+    // speak() starts the sound straight away; phones only allow sound that starts inside a tap
     const result = await speak(value, lang, id);
     if (result !== 'ok') setProblem(s[result === 'no-voice' ? 'noVoice' : result] || s.error);
   };
@@ -80,16 +84,18 @@ export default function ListenButton({ text, size = 'md', label, className = '' 
         }`}
       >
         <span className="relative flex items-center justify-center">
-          {speaking ? (
+          {loading ? (
+            <LoaderCircle className={`${small ? 'h-5 w-5' : 'h-6 w-6'} animate-spin`} />
+          ) : speaking ? (
             <Square className={small ? 'h-4 w-4 fill-current' : 'h-5 w-5 fill-current'} />
           ) : (
             <Volume2 className={small ? 'h-5 w-5' : 'h-6 w-6'} />
           )}
-          {speaking && (
+          {speaking && !loading && (
             <span aria-hidden="true" className="listen-pulse absolute inset-[-6px] rounded-full ring-2 ring-white/70" />
           )}
         </span>
-        <span>{speaking ? s.stop : s.listen}</span>
+        <span>{loading ? s.loading : speaking ? s.stop : s.listen}</span>
       </button>
       {problem && (
         <span role="status" className="max-w-xs rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium leading-snug text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-800/50">

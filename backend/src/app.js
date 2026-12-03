@@ -24,6 +24,7 @@ const profileRoutes = require('./routes/profileRoutes');
 const customerRoutes = require('./routes/customerRoutes');
 const sellerRoutes = require('./routes/sellerRoutes');
 const learningRoutes = require('./routes/learningRoutes');
+const ttsRoutes = require('./routes/ttsRoutes');
 const { getEmailProvider, isEmailConfigured } = require('./utils/mailer');
 const nicVault = require('./utils/nicVault');
 
@@ -136,6 +137,7 @@ app.use('/api/site', siteRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/customer', customerRoutes);
 app.use('/api/learning', learningRoutes);
+app.use('/api/tts', ttsRoutes);
 
 app.get('/', (req, res) => {
   res.json({ message: 'Lanka Women E-Market API is Running Smoothly!' });
