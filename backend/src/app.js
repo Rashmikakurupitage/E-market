@@ -27,6 +27,7 @@ const learningRoutes = require('./routes/learningRoutes');
 const ttsRoutes = require('./routes/ttsRoutes');
 const { getEmailProvider, isEmailConfigured } = require('./utils/mailer');
 const nicVault = require('./utils/nicVault');
+const { encryptExistingPersonalData } = require('./utils/encryptExistingPersonalData');
 
 const app = express();
 try {
@@ -123,6 +124,15 @@ app.use(cors({
 app.use(express.json({ limit: '15mb' }));
 app.use(cookieParser());
 
+// When the server starts it first encrypts any personal data saved before encryption was added.
+// Until that has finished, API requests get "please try again" so nobody is looked up half-way.
+let personalDataReady = false;
+app.use('/api', (req, res, next) => {
+  if (personalDataReady) return next();
+  res.set('Retry-After', '5');
+  res.status(503).json({ code: 'STARTING_UP', message: 'The site is starting. Please try again in a few seconds.' });
+});
+
 // Routes
 app.use('/api', createRateLimiter(600, 15 * 60 * 1000));
 app.use('/api/auth', createRateLimiter(60, 15 * 60 * 1000));
@@ -159,6 +169,15 @@ app.use((error, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 const server = app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
+  encryptExistingPersonalData()
+    .then(() => {
+      personalDataReady = true;
+    })
+    .catch((error) => {
+      console.error('PERSONAL_DATA: could not encrypt existing personal data:', error.message);
+      if (process.env.NODE_ENV === 'production') process.exit(1);
+      personalDataReady = true;
+    });
   if (process.env.NODE_ENV === 'production' && allowedOrigins.size === 0) {
     console.warn('CORS: CORS_ALLOWED_ORIGINS is empty; browser requests from other origins are blocked.');
   }

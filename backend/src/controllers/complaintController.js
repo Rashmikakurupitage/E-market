@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const prisma = require('../config/db');
+const { accountMatches, customerIdsByName } = require('../utils/personalSearch');
 
 // Errors carry a `code` so the website can show the message in Sinhala, Tamil or English.
 
@@ -210,6 +211,8 @@ exports.listComplaints = async (req, res) => {
     const search = req.query.search?.trim();
     const contains = { contains: search, mode: 'insensitive' };
     const status = STATUSES.includes(req.query.status) ? req.query.status : undefined;
+    // Customer names, emails and phones are encrypted (see utils/personalSearch.js)
+    const nameMatches = search ? await customerIdsByName(search) : [];
 
     const complaints = await prisma.complaint.findMany({
       where: {
@@ -218,9 +221,8 @@ exports.listComplaints = async (req, res) => {
           OR: [
             { reference: contains },
             { message: contains },
-            { customer: { fullName: contains } },
-            { customer: { user: { email: contains } } },
-            { customer: { user: { phone: contains } } },
+            ...(nameMatches.length ? [{ customerId: { in: nameMatches } }] : []),
+            ...accountMatches(search).map((match) => ({ customer: { user: match } })),
             { seller: { businessName: contains } },
             { order: { reference: contains } }
           ]
