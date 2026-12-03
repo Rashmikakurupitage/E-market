@@ -13,8 +13,12 @@ module.exports = async (req, res, next) => {
 
   let decoded;
   try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
+    decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
   } catch (error) {
+    return res.status(401).json({ message: 'අවලංගු හෝ කල්ඉකුත් වූ Token එකකි.' });
+  }
+  // Only login tokens are accepted here (a password-reset token has a "purpose" and is not a login)
+  if (!decoded || typeof decoded !== 'object' || decoded.purpose || !decoded.userId || !decoded.role) {
     return res.status(401).json({ message: 'අවලංගු හෝ කල්ඉකුත් වූ Token එකකි.' });
   }
 

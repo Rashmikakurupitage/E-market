@@ -839,7 +839,7 @@ exports.verifyPasswordResetCode = async (req, res) => {
     // Generate a temporary JWT reset token valid for 15 minutes
     const resetToken = jwt.sign(
       { userId: user.id, email: user.email, purpose: 'PASSWORD_RESET' },
-      process.env.JWT_SECRET || 'fallback_secret',
+      process.env.JWT_SECRET,
       { expiresIn: '15m' }
     );
 
@@ -874,7 +874,7 @@ exports.resetPassword = async (req, res) => {
 
     if (resetToken) {
       try {
-        const decoded = jwt.verify(resetToken, process.env.JWT_SECRET || 'fallback_secret');
+        const decoded = jwt.verify(resetToken, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         if (decoded.purpose !== 'PASSWORD_RESET') {
           return res.status(400).json({ code: 'INVALID_TOKEN', message: 'Invalid or expired session. Please request a new code.' });
         }

@@ -180,7 +180,7 @@ const isCustomer = (req) => {
   }
   if (!token) return false;
   try {
-    return jwt.verify(token, process.env.JWT_SECRET).role === 'CUSTOMER';
+    return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }).role === 'CUSTOMER';
   } catch {
     return false;
   }
