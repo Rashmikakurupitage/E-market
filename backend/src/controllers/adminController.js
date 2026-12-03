@@ -1,6 +1,8 @@
 const prisma = require('../config/db');
 const crypto = require('crypto');
 const nicVault = require('../utils/nicVault');
+const personalData = require('../utils/personalData');
+const { accountMatches, customerIdsByName } = require('../utils/personalSearch');
 const bcrypt = require('bcryptjs');
 
 // Every route here is behind authmiddleware + requireAdmin (see routes/adminRoutes.js)
@@ -44,13 +46,13 @@ exports.createAdmin = async (req, res) => {
       prisma.user.findFirst({
         where: {
           OR: [
-            { email: { equals: email, mode: 'insensitive' } },
-            { phone }
+            { emailHash: personalData.emailLookup(email) },
+            { phoneHash: personalData.phoneLookup(phone) }
           ]
         },
         select: { email: true, phone: true }
       }),
-      prisma.adminProfile.findUnique({ where: { nicNumber }, select: { id: true } })
+      prisma.adminProfile.findUnique({ where: { nicNumberHash: personalData.nicLookup(nicNumber) }, select: { id: true } })
     ]);
 
     if (existingUser?.email?.toLowerCase() === email) {
@@ -360,15 +362,15 @@ exports.getOverview = async (req, res) => {
 exports.listCustomers = async (req, res) => {
   try {
     const search = String(req.query.search || '').trim();
-    const contains = { contains: search, mode: 'insensitive' };
+    // Names, emails and phones are encrypted: names are matched after decrypting, emails and phones in full
+    const nameMatches = search ? await customerIdsByName(search) : [];
     const customers = await prisma.customerProfile.findMany({
       where: {
         user: { is: { role: 'CUSTOMER', removedAt: null } },
         ...(search && {
           OR: [
-            { fullName: contains },
-            { user: { is: { email: contains } } },
-            { user: { is: { phone: { contains: search } } } }
+            { id: { in: nameMatches } },
+            ...accountMatches(search).map((match) => ({ user: { is: match } }))
           ]
         })
       },
@@ -432,8 +434,7 @@ exports.listSellers = async (req, res) => {
             { businessName: contains },
             { district: contains },
             ...nicMatches,
-            { user: { email: contains } },
-            { user: { phone: { contains: search } } }
+            ...accountMatches(search).map((match) => ({ user: match }))
           ]
         })
       },

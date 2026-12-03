@@ -28,8 +28,11 @@ enum IdentityReviewStatus {
 
 model User {
   id              String    @id @default(uuid())
-  email           String?   @unique
-  phone           String    @unique
+  // email and phone are saved encrypted (see src/utils/personalData.js). Accounts are found by the hashes below.
+  email           String?
+  phone           String
+  emailHash       String?   @unique
+  phoneHash       String?   @unique
   passwordHash    String
   role            Role      @default(CUSTOMER)
   sessionVersion  Int       @default(0)
@@ -109,8 +112,9 @@ model AdminProfile {
   id        String   @id @default(uuid())
   userId    String   @unique
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  fullName  String
-  nicNumber String   @unique
+  fullName  String // encrypted
+  nicNumber String // encrypted
+  nicNumberHash String? @unique // lets an admin be found by NIC without storing it in readable form
   // The primary admin (the first one) is the only admin who can remove other admins
   isPrimary Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -149,7 +153,7 @@ model SellerProfile {
   businessType String            @default("Other")
   description  String?
   district     String
-  firstName    String?
+  firstName    String? // encrypted, like lastName and whatsappNo
   dateOfBirth  DateTime?         @db.Date // worked out from the NIC number at sign-up
   lastName     String?
   // Old plain-text column: now only holds a placeholder. The real NIC is kept encrypted (see utils/nicVault.js).
@@ -207,9 +211,11 @@ model CustomerProfile {
   id                    String          @id @default(uuid())
   userId                String          @unique
   user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // fullName, nicNumber and the saved delivery details are encrypted (see src/utils/personalData.js)
   fullName              String
   // Customers log in with email + NIC + emailed code. Empty only for accounts made before that.
-  nicNumber             String?         @unique
+  nicNumber             String?
+  nicNumberHash         String?         @unique
   orders                Order[]
   complaints            Complaint[]
   reviews               ProductReview[]
@@ -329,6 +335,7 @@ model Order {
   seller              SellerProfile   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
   status              OrderStatus     @default(PENDING)
   total               Decimal
+  // deliveryName, deliveryPhone, deliveryAddress and note are encrypted (see src/utils/personalData.js)
   deliveryName        String
   deliveryPhone       String
   deliveryAddress     String
