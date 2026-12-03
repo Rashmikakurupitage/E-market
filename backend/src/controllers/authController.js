@@ -9,6 +9,12 @@ const { parseNic } = require('../utils/nicInfo');
 const { scanNicImage } = require('../utils/nicOcr');
 const { sendLoginCode, explainMailError, isEmailConfigured } = require('../utils/mailer');
 const { setSessionCookie, clearSessionCookies } = require('../utils/authCookies');
+const auditLog = require('../utils/auditLog');
+
+// Phone/email + password login: after this many wrong passwords in a row the account is paused for a while.
+// This stops someone guessing passwords slowly from many different internet addresses.
+const MAX_FAILED_LOGINS = 10;
+const LOGIN_LOCK_MINUTES = 15;
 
 // Catch a wrong email before anything is sent: bad shape, a likely typo of a popular domain, or a domain that cannot receive mail
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -445,9 +451,38 @@ exports.login = async (req, res) => {
       return res.status(400).json({ code: 'INVALID_CREDENTIALS', message: 'Phone/email or password is incorrect.' });
     }
 
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      const minutes = Math.max(1, Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000));
+      return res.status(429).json({
+        code: 'ACCOUNT_LOCKED',
+        retryAfterMinutes: minutes,
+        message: `Too many wrong passwords. For your safety, this account is paused. Try again in ${minutes} minutes, or use "Forgot password".`
+      });
+    }
+
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
+      // Count the wrong password in the database (safe when several attempts arrive at once)
+      const counted = await prisma.user.update({
+        where: { id: user.id },
+        data: { failedLoginCount: { increment: 1 } },
+        select: { failedLoginCount: true }
+      });
+      if (counted.failedLoginCount >= MAX_FAILED_LOGINS) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { failedLoginCount: 0, lockedUntil: new Date(Date.now() + LOGIN_LOCK_MINUTES * 60000) }
+        });
+        return res.status(429).json({
+          code: 'ACCOUNT_LOCKED',
+          retryAfterMinutes: LOGIN_LOCK_MINUTES,
+          message: `Too many wrong passwords. For your safety, this account is paused. Try again in ${LOGIN_LOCK_MINUTES} minutes, or use "Forgot password".`
+        });
+      }
       return res.status(400).json({ code: 'INVALID_CREDENTIALS', message: 'Phone/email or password is incorrect.' });
+    }
+    if (user.failedLoginCount || user.lockedUntil) {
+      await prisma.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null } });
     }
 
     if (user.sellerProfile?.removedAt) {
@@ -496,18 +531,21 @@ const findByEmailAndNic = (role, profile) => (email, nicNumber) => {
 
 const LOGIN_TYPES = {
   seller: {
+    role: 'SELLER',
     find: findByEmailAndNic('SELLER', 'sellerProfile'),
     displayName: (user) => user.sellerProfile?.businessName || user.email || 'Seller',
     notFound: { code: 'SELLER_NOT_FOUND', message: 'මෙම Email සහ NIC අංකයට ගැළපෙන ව්‍යවසායිකා ගිණුමක් නොමැත.' },
     sessionLength: '7d'
   },
   customer: {
+    role: 'CUSTOMER',
     find: findByEmailAndNic('CUSTOMER', 'customerProfile'),
     displayName: (user) => user.customerProfile?.fullName || user.email || 'Customer',
     notFound: { code: 'CUSTOMER_NOT_FOUND', message: 'මෙම Email සහ NIC අංකයට ගැළපෙන පාරිභෝගික ගිණුමක් නොමැත.' },
     sessionLength: '7d'
   },
   admin: {
+    role: 'SUPER_ADMIN',
     find: findByEmailAndNic('SUPER_ADMIN', 'adminProfile'),
     displayName: (user) => user.adminProfile?.fullName || user.email || 'Admin',
     notFound: { code: 'ADMIN_NOT_FOUND', message: 'මෙම Email සහ NIC අංකයට ගැළපෙන පරිපාලක ගිණුමක් නොමැත.' },
@@ -531,6 +569,9 @@ const requestLoginCode = (type) => async (req, res) => {
 
     const user = await type.find(email, nicNumber);
     if (!user) {
+      if (type.role === 'SUPER_ADMIN') {
+        await auditLog.record({ req, adminEmail: email, action: 'ADMIN_LOGIN_UNKNOWN_ACCOUNT' });
+      }
       return res.status(404).json(type.notFound);
     }
 
@@ -593,6 +634,10 @@ const verifyLoginCode = (type) => async (req, res) => {
     }
 
     const result = otpStore.verify(user.id, code);
+    const isAdmin = type.role === 'SUPER_ADMIN';
+    if (result !== 'OK' && isAdmin) {
+      await auditLog.record({ req, adminUserId: user.id, adminEmail: user.email, action: 'ADMIN_LOGIN_FAILED', details: { reason: result } });
+    }
     if (result !== 'OK') {
       const messages = {
         NO_CODE: 'කරුණාකර නව කේතයක් ඉල්ලන්න.',
@@ -603,6 +648,11 @@ const verifyLoginCode = (type) => async (req, res) => {
       return res.status(400).json({ code: result, message: messages[result] });
     }
 
+    if (isAdmin) {
+      // Start the inactivity clock (an admin is logged out after 30 minutes without activity)
+      await prisma.adminProfile.update({ where: { userId: user.id }, data: { lastActiveAt: new Date() } });
+      await auditLog.record({ req, adminUserId: user.id, adminEmail: user.email, action: 'ADMIN_LOGIN' });
+    }
     setSessionCookie(res, user, type.sessionLength);
 
     res.json({
@@ -838,8 +888,9 @@ exports.verifyPasswordResetCode = async (req, res) => {
 
     // Generate a temporary JWT reset token valid for 15 minutes
     const resetToken = jwt.sign(
-      { userId: user.id, email: user.email, purpose: 'PASSWORD_RESET' },
-      process.env.JWT_SECRET || 'fallback_secret',
+      // sessionVersion makes the token work only once: saving a new password increases it
+      { userId: user.id, email: user.email, purpose: 'PASSWORD_RESET', sessionVersion: user.sessionVersion },
+      process.env.JWT_SECRET,
       { expiresIn: '15m' }
     );
 
@@ -873,16 +924,21 @@ exports.resetPassword = async (req, res) => {
     let user = null;
 
     if (resetToken) {
+      let decodedSessionVersion;
       try {
-        const decoded = jwt.verify(resetToken, process.env.JWT_SECRET || 'fallback_secret');
+        const decoded = jwt.verify(resetToken, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         if (decoded.purpose !== 'PASSWORD_RESET') {
           return res.status(400).json({ code: 'INVALID_TOKEN', message: 'Invalid or expired session. Please request a new code.' });
         }
+        decodedSessionVersion = decoded.sessionVersion ?? 0;
         user = await prisma.user.findFirst({
           where: { id: decoded.userId, removedAt: null },
           include: { sellerProfile: true, customerProfile: true }
         });
       } catch (tokenErr) {
+        return res.status(400).json({ code: 'CODE_EXPIRED', message: 'Verification session expired. Please request a new code.' });
+      }
+      if (user && decodedSessionVersion !== user.sessionVersion) {
         return res.status(400).json({ code: 'CODE_EXPIRED', message: 'Verification session expired. Please request a new code.' });
       }
     } else {
@@ -906,7 +962,9 @@ exports.resetPassword = async (req, res) => {
       data: {
         passwordHash: await bcrypt.hash(newPassword, 10),
         emailVerifiedAt: user.emailVerifiedAt || new Date(),
-        sessionVersion: { increment: 1 }
+        sessionVersion: { increment: 1 },
+        failedLoginCount: 0,
+        lockedUntil: null
       }
     });
     clearSessionCookies(res);

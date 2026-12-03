@@ -46,6 +46,10 @@ API.interceptors.response.use((response) => {
   return response;
 }, async (error) => {
   const request = error.config;
+  // Remember why the server ended the session, so the login page can explain it
+  if (error.response?.data?.code === 'SESSION_IDLE' && typeof window !== 'undefined') {
+    try { sessionStorage.setItem('lw_logout_reason', 'SESSION_IDLE'); } catch {}
+  }
   if (error.response?.data?.code === 'CSRF_INVALID' && request && !request._csrfRetry) {
     request._csrfRetry = true;
     csrfToken = null;

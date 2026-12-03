@@ -39,6 +39,9 @@ model User {
   emailVerifiedAt DateTime?
   // Set by an administrator to deactivate an account while retaining its history.
   removedAt       DateTime?
+  // Wrong passwords in a row. After 10 the account is paused (lockedUntil) for 15 minutes.
+  failedLoginCount Int      @default(0)
+  lockedUntil      DateTime?
 
   sellerProfile        SellerProfile?
   customerProfile      CustomerProfile?
@@ -111,6 +114,31 @@ model AdminProfile {
   // The primary admin (the first one) is the only admin who can remove other admins
   isPrimary Boolean  @default(false)
   createdAt DateTime @default(now())
+  // Last time this admin did something in the admin portal. After 30 minutes without activity the session ends.
+  lastActiveAt DateTime?
+}
+
+// A permanent record of what admins do: who looked at NIC/BR documents, who approved or removed sellers, logins.
+// Rows can only be added. The database itself refuses to change or delete them (see the migration).
+// adminUserId is not a foreign key on purpose, so removing an admin keeps their history.
+model AdminAuditLog {
+  id          String   @id @default(uuid())
+  createdAt   DateTime @default(now())
+  adminUserId String?
+  adminEmail  String?
+  action      String
+  targetType  String?
+  targetId    String?
+  method      String?
+  path        String?
+  statusCode  Int?
+  ip          String?
+  userAgent   String?
+  details     Json?
+
+  @@index([createdAt])
+  @@index([adminUserId, createdAt])
+  @@index([targetType, targetId])
 }
 
 model SellerProfile {

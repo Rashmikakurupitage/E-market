@@ -283,7 +283,8 @@ export default function AdminOverview({ stats, onNavigate, onAuthError }) {
 
   useEffect(() => {
     let ignore = false;
-    const load = () => {
+    // Automatic reloads are marked as background, so they don't keep an idle admin logged in
+    const load = (background = false) => {
       let queryParam = '';
       if (rangeMode === 'custom') {
         queryParam = `year=${selectedYear}`;
@@ -293,7 +294,10 @@ export default function AdminOverview({ stats, onNavigate, onAuthError }) {
         const numDays = Number(rangeMode.replace('days-', '')) || 14;
         queryParam = `days=${numDays}`;
       }
-      API.get(`/admin/overview?${queryParam}`, { timeout: 15000 })
+      API.get(`/admin/overview?${queryParam}`, {
+        timeout: 15000,
+        headers: background ? { 'X-Background-Refresh': '1' } : undefined,
+      })
         .then((res) => {
           if (ignore) return;
           setData(res.data);
@@ -306,9 +310,9 @@ export default function AdminOverview({ stats, onNavigate, onAuthError }) {
         });
     };
     load();
-    const refreshTimer = setInterval(load, 60000);
+    const refreshTimer = setInterval(() => load(true), 60000);
     const onVisible = () => {
-      if (document.visibilityState === 'visible') load();
+      if (document.visibilityState === 'visible') load(true);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {

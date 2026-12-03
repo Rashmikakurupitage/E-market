@@ -21,8 +21,10 @@ const {
   removeSeller,
   listProducts,
   setProductPublished,
-  deleteProduct
+  deleteProduct,
+  listAuditLog
 } = require('../controllers/adminController');
+const { auditAdminRequests } = require('../utils/auditLog');
 const { listComplaints, updateComplaint } = require('../controllers/complaintController');
 const { addWallpaper, removeWallpaper, saveWallpaperSettings, resetWallpapers } = require('../controllers/siteController');
 const {
@@ -37,7 +39,10 @@ const {
 } = require('../controllers/learningCourseController');
 
 // Every admin route needs a logged-in admin
-router.use(authMiddleware, requireAdmin);
+// and every change (plus every look at personal data) is written to the admin activity log
+router.use(authMiddleware, requireAdmin, auditAdminRequests);
+
+router.get('/audit-log', listAuditLog);
 
 router.get('/stats', getStats);
 router.get('/overview', getOverview);

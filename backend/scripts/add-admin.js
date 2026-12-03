@@ -58,7 +58,7 @@ async function main() {
   const isPrimary = (await prisma.adminProfile.count()) === 0;
 
   // Admins log in with email + NIC + emailed code, so the password is a random one nobody knows
-  await prisma.user.create({
+  const created = await prisma.user.create({
     data: {
       email,
       phone,
@@ -66,6 +66,9 @@ async function main() {
       passwordHash: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10),
       adminProfile: { create: { fullName, nicNumber, isPrimary } }
     }
+  });
+  await prisma.adminAuditLog.create({
+    data: { adminUserId: created.id, adminEmail: email, action: 'ADMIN_CREATED_BY_SCRIPT', targetType: 'admins', targetId: created.id, details: { isPrimary } }
   });
 
   console.log(`Admin account added for ${fullName} (${email})${isPrimary ? ' as the primary admin' : ''}.`);
