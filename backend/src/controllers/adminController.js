@@ -440,14 +440,15 @@ exports.listSellers = async (req, res) => {
       include: {
         user: { select: { email: true, phone: true, profilePhoto: { select: { data: true, updatedAt: true } } } },
         _count: { select: { products: true, analytics: true, reviews: true } },
-        reviews: { select: { rating: true } }
+        reviews: { select: { rating: true } },
+        identityDocuments: { select: { businessRegistrationType: true } }
       },
       orderBy: { createdAt: 'desc' },
       take: 200
     });
 
     res.json(
-      sellers.map(({ user, _count, reviews, nicNumber, nicHash, nicEncrypted, nicLast5, ...seller }) => {
+      sellers.map(({ user, _count, reviews, identityDocuments, nicNumber, nicHash, nicEncrypted, nicLast5, ...seller }) => {
         const sReviews = reviews || [];
         const reviewCount = _count.reviews || sReviews.length;
         const averageRating = sReviews.length
@@ -484,6 +485,7 @@ exports.listSellers = async (req, res) => {
           faceVerified: !!user?.profilePhoto?.data,
           productCount: _count.products,
           clickCount: _count.analytics,
+          hasBusinessRegistration: Boolean(identityDocuments?.businessRegistrationType),
           reviewCount,
           averageRating
         };
@@ -513,6 +515,30 @@ exports.getSellerIdentityDocuments = async (req, res) => {
     });
   } catch (error) {
     serverError(res, 'ADMIN_SELLER_IDENTITY_DOCUMENTS_ERROR:', error);
+  }
+};
+
+// The seller's Business Registration (BR) certificate, decrypted only for the admin who asks for it.
+exports.getSellerBusinessRegistration = async (req, res) => {
+  try {
+    const sellerId = String(req.params.id);
+    const documents = await prisma.sellerIdentityDocuments.findUnique({
+      where: { sellerId },
+      select: { businessRegistration: true, businessRegistrationType: true, businessRegistrationName: true, businessRegistrationAt: true }
+    });
+    if (!documents?.businessRegistration || !documents.businessRegistrationType) {
+      return res.status(404).json({ code: 'BUSINESS_REGISTRATION_NOT_FOUND', message: 'This seller has no Business Registration document.' });
+    }
+
+    res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' });
+    res.json({
+      document: `data:${documents.businessRegistrationType};base64,${nicVault.decryptBytes(documents.businessRegistration).toString('base64')}`,
+      contentType: documents.businessRegistrationType,
+      fileName: documents.businessRegistrationName || null,
+      uploadedAt: documents.businessRegistrationAt
+    });
+  } catch (error) {
+    serverError(res, 'ADMIN_SELLER_BUSINESS_REGISTRATION_ERROR:', error);
   }
 };
 
@@ -553,9 +579,14 @@ exports.reviewSellerIdentity = async (req, res) => {
         }
       });
       if (!result.count) return false;
+      // NIC images and the selfie are deleted after the decision. The BR certificate stays for the
+      // seller approval step, unless the identity was rejected (then the seller is rejected too).
       await transaction.sellerIdentityDocuments.updateMany({
         where: { sellerId },
-        data: { frontImage: null, frontType: null, backImage: null, backType: null, selfie: null, selfieType: null }
+        data: {
+          frontImage: null, frontType: null, backImage: null, backType: null, selfie: null, selfieType: null,
+          ...(status === 'REJECTED' ? { businessRegistration: null, businessRegistrationType: null, businessRegistrationName: null } : {})
+        }
       });
       return true;
     });
@@ -801,7 +832,10 @@ exports.setSellerStatus = async (req, res) => {
       if (status === 'REJECTED') {
         await transaction.sellerIdentityDocuments.updateMany({
           where: { sellerId },
-          data: { frontImage: null, frontType: null, backImage: null, backType: null, selfie: null, selfieType: null }
+          data: {
+            frontImage: null, frontType: null, backImage: null, backType: null, selfie: null, selfieType: null,
+            businessRegistration: null, businessRegistrationType: null, businessRegistrationName: null
+          }
         });
         await transaction.product.updateMany({ where: { sellerId }, data: { isPublished: false } });
       } else if (status === 'APPROVED') {

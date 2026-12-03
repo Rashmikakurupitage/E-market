@@ -17,6 +17,7 @@ import { BUSINESS_TYPES, DISTRICTS, isStrongPassword } from '../../src/lib/catal
 import { parseNic } from '../../src/lib/nicInfo';
 import NicPhotoUpload, { shrinkImage } from '../../src/components/NicPhotoUpload';
 import FaceLivenessVerificationModal, { FaceLivenessVerificationCard } from '../../src/components/FaceLivenessVerification';
+import BusinessRegistrationUpload from '../../src/components/BusinessRegistrationUpload';
 
 // Same rules as the backend (authController.js)
 const PHONE_PATTERN = /^(?:\+94|94|0)\d{9}$/;
@@ -31,6 +32,9 @@ const emailErrorText = (data, r) => {
   if (data?.code === 'EMAIL_TYPO') return fill(r.emailTypo, { suggestion: data.suggestion });
   if (data?.code === 'EMAIL_INVALID') return r.emailInvalid;
   if (data?.code === 'INVALID_BUSINESS_TYPE') return r.businessTypeInvalid;
+  if (data?.code === 'BUSINESS_REGISTRATION_REQUIRED') return r.brRequired;
+  if (data?.code === 'BUSINESS_REGISTRATION_TOO_LARGE') return r.brTooLarge;
+  if (data?.code === 'BUSINESS_REGISTRATION_INVALID') return r.brInvalid;
   return '';
 };
 
@@ -45,6 +49,15 @@ const canvasToDataUrl = (canvas) => {
   }
   throw new Error('IMAGE_TOO_LARGE');
 };
+
+// The BR certificate may be a PDF; it is sent as it is, so keep it under the server's 4 MB limit
+const MAX_BR_PDF_BYTES = 4 * 1024 * 1024;
+const readFileAsDataUrl = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result));
+  reader.onerror = () => reject(new Error('FILE_INVALID'));
+  reader.readAsDataURL(file);
+});
 
 const compressImageFile = (file) => new Promise((resolve, reject) => {
   const image = new window.Image();
@@ -115,6 +128,10 @@ function SellerRegisterForm({ onRegistered, onVerify, onNicTaken }) {
   const [nicFront, setNicFront] = useState('');
   const [nicBack, setNicBack] = useState('');
   const [facePhoto, setFacePhoto] = useState('');
+  // Business Registration (BR) certificate: required for every seller
+  const [brDocument, setBrDocument] = useState('');
+  const [brFileName, setBrFileName] = useState('');
+  const [brBusy, setBrBusy] = useState(false);
   const [faceVerification, setFaceVerification] = useState(null);
   const [isFaceModalOpen, setIsFaceModalOpen] = useState(false);
   const [scanningNic, setScanningNic] = useState(false);
@@ -301,6 +318,7 @@ function SellerRegisterForm({ onRegistered, onVerify, onNicTaken }) {
     if (!isStrongPassword(formData.password)) errors.password = r.passwordRule;
     if (formData.password !== formData.confirmPassword) errors.confirmPassword = 'Passwords do not match.';
     if (!formData.businessType) errors.businessType = r.businessTypeInvalid;
+    if (!brDocument) errors.businessRegistration = r.brRequired;
     if (!PHONE_PATTERN.test(cleanPhone(formData.phone))) errors.phone = r.phoneInvalid;
     if (!whatsappSameAsPhone && !PHONE_PATTERN.test(cleanPhone(formData.whatsappNo))) {
       errors.whatsappNo = r.phoneInvalid;
@@ -323,6 +341,9 @@ function SellerRegisterForm({ onRegistered, onVerify, onNicTaken }) {
       if (!facePhoto) errors.facePhoto = r.faceVerificationRequired || 'A live face check is required for seller registration.';
       if (!isStrongPassword(formData.password)) errors.password = r.passwordRule;
       if (formData.password !== formData.confirmPassword) errors.confirmPassword = r.passwordMismatch;
+    }
+    if (currentStep === 1) {
+      if (!brDocument) errors.businessRegistration = r.brRequired;
     }
     if (currentStep === 2) {
       if (!PHONE_PATTERN.test(cleanPhone(formData.phone))) errors.phone = r.phoneInvalid;
@@ -368,6 +389,8 @@ function SellerRegisterForm({ onRegistered, onVerify, onNicTaken }) {
         document.getElementById('faceVerificationSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else if (errors.nicFront || errors.nicBack || (errors.nic && nicInfo?.gender === 'male')) {
         document.getElementById('nicPhotosSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (errors.businessRegistration) {
+        setCurrentStep(1);
       } else {
         const firstKey = Object.keys(errors)[0];
         const el = document.getElementById(firstKey);
@@ -403,6 +426,8 @@ function SellerRegisterForm({ onRegistered, onVerify, onNicTaken }) {
         faceVerification: faceVerification || null,
         identityConsent,
         identityDocuments: identityImages,
+        businessRegistration: brDocument,
+        businessRegistrationName: brFileName || null,
       });
 
       // Log the new seller straight in
@@ -423,6 +448,10 @@ function SellerRegisterForm({ onRegistered, onVerify, onNicTaken }) {
           ...previous,
           nic: data.code === 'WOMEN_ONLY' ? r.nicWomenOnly : r.nicIncorrect,
         }));
+      } else if (data?.code?.startsWith('BUSINESS_REGISTRATION_')) {
+        setCurrentStep(1);
+        setFieldErrors((previous) => ({ ...previous, businessRegistration: emailErrorText(data, r) }));
+        setError(emailErrorText(data, r));
       } else if (data?.code === 'IDENTITY_DOCUMENTS_REQUIRED' || data?.code === 'IDENTITY_CONSENT_REQUIRED') {
         setCurrentStep(3);
         setError(data.code === 'IDENTITY_CONSENT_REQUIRED' ? r.identityConsentRequired : r.identityImagesRequired);
@@ -458,6 +487,31 @@ function SellerRegisterForm({ onRegistered, onVerify, onNicTaken }) {
   };
 
   const steps = [r.sectionPersonal, r.sectionBusiness, r.sectionContact, r.identitySection];
+  const setBusinessRegistrationFromFile = async (file) => {
+    setError('');
+    setBrBusy(true);
+    try {
+      let data;
+      if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+        if (file.size > MAX_BR_PDF_BYTES) throw new Error('BR_TOO_LARGE');
+        data = await readFileAsDataUrl(file);
+        if (!data.startsWith('data:application/pdf;base64,')) data = `data:application/pdf;base64,${data.slice(data.indexOf(',') + 1)}`;
+      } else {
+        // Phone photos are big: make them smaller (JPEG) like the NIC photos
+        data = await compressImageFile(file);
+      }
+      setBrDocument(data);
+      setBrFileName(file.name || '');
+      setFieldErrors((previous) => ({ ...previous, businessRegistration: undefined }));
+    } catch (fileError) {
+      setFieldErrors((previous) => ({
+        ...previous,
+        businessRegistration: fileError.message === 'BR_TOO_LARGE' || fileError.message === 'IMAGE_TOO_LARGE' ? r.brTooLarge : r.brInvalid,
+      }));
+    } finally {
+      setBrBusy(false);
+    }
+  };
   const setIdentityImageFromFile = async (key, file) => {
     setError('');
     try {
@@ -695,6 +749,18 @@ function SellerRegisterForm({ onRegistered, onVerify, onNicTaken }) {
           <Field id="description" label={r.description} className="sm:col-span-2">
             <textarea id="description" name="description" rows={3} value={formData.description} onChange={handleChange} className={inputClass(false)} placeholder={r.descriptionPlaceholder} />
           </Field>
+          <BusinessRegistrationUpload
+            value={brDocument}
+            fileName={brFileName}
+            busy={brBusy}
+            error={fieldErrors.businessRegistration}
+            onPick={setBusinessRegistrationFromFile}
+            onRemove={() => {
+              setBrDocument('');
+              setBrFileName('');
+            }}
+            r={r}
+          />
         </div>
       </fieldset>}
 

@@ -91,6 +91,35 @@ const parseIdentityImage = (value) => {
   return validSignature ? { data: nicVault.encryptBytes(data), contentType } : null;
 };
 
+// Business Registration (BR) certificate: a photo (JPEG, PNG, WebP) or a PDF.
+// Photos are made smaller in the browser first; a PDF is sent as it is, so it may be a little bigger.
+const MAX_BR_PDF_BYTES = 4 * 1024 * 1024;
+const BR_ERROR = {
+  missing: { code: 'BUSINESS_REGISTRATION_REQUIRED', message: 'Upload a photo or PDF of your Business Registration (BR) certificate.' },
+  invalid: { code: 'BUSINESS_REGISTRATION_INVALID', message: 'The Business Registration file could not be read. Use a JPEG, PNG, WebP photo or a PDF.' },
+  tooLarge: { code: 'BUSINESS_REGISTRATION_TOO_LARGE', message: 'The Business Registration PDF is too large. Use a file smaller than 4 MB.' }
+};
+const cleanFileName = (value) => {
+  const name = String(value || '').split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f<>"]/g, '').trim();
+  return name.slice(0, 120) || null;
+};
+const parseBusinessRegistration = (value, fileName) => {
+  if (!value) return { error: BR_ERROR.missing };
+  if (typeof value !== 'string') return { error: BR_ERROR.invalid };
+  if (value.startsWith('data:image/')) {
+    const image = parseIdentityImage(value);
+    return image ? { ...image, fileName: cleanFileName(fileName) } : { error: BR_ERROR.invalid };
+  }
+  if (value.length > Math.ceil(MAX_BR_PDF_BYTES / 3) * 4 + 64) return { error: BR_ERROR.tooLarge };
+  const match = value.match(/^data:application\/pdf;base64,([A-Za-z0-9+/]+={0,2})$/);
+  if (!match) return { error: BR_ERROR.invalid };
+  const data = Buffer.from(match[1], 'base64');
+  if (!data.length || data.toString('base64') !== match[1]) return { error: BR_ERROR.invalid };
+  if (data.length > MAX_BR_PDF_BYTES) return { error: BR_ERROR.tooLarge };
+  if (data.toString('ascii', 0, 5) !== '%PDF-') return { error: BR_ERROR.invalid };
+  return { data: nicVault.encryptBytes(data), contentType: 'application/pdf', fileName: cleanFileName(fileName) };
+};
+
 // Never send passwordHash back to the browser
 // NIC data (even encrypted) never leaves the server in a login or profile response
 const withoutNic = (profile) => {
@@ -237,6 +266,11 @@ exports.register = async (req, res) => {
       if (!front || !back || !selfie) {
         return res.status(400).json({ code: 'IDENTITY_DOCUMENTS_REQUIRED', message: 'Submit valid images of the NIC front and back and a live selfie.' });
       }
+      // Every seller must upload her Business Registration (BR) certificate.
+      const businessRegistration = parseBusinessRegistration(req.body.businessRegistration, req.body.businessRegistrationName);
+      if (businessRegistration.error) {
+        return res.status(400).json(businessRegistration.error);
+      }
       identityDocuments = {
         identityDocuments: {
           create: {
@@ -245,7 +279,11 @@ exports.register = async (req, res) => {
             backImage: back.data,
             backType: back.contentType,
             selfie: selfie.data,
-            selfieType: selfie.contentType
+            selfieType: selfie.contentType,
+            businessRegistration: businessRegistration.data,
+            businessRegistrationType: businessRegistration.contentType,
+            businessRegistrationName: businessRegistration.fileName,
+            businessRegistrationAt: new Date()
           }
         }
       };

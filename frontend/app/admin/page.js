@@ -7,7 +7,7 @@ import {
   BadgeCheck, Package, Search, MapPin, Mail, Phone, IdCard, ArrowLeft,
   ChevronDown, ChevronUp, Eye, EyeOff, Trash2, CircleCheck, CircleAlert, LoaderCircle,
   Users, UserRound, CalendarDays, ShieldCheck, Star, UserPlus, LayoutDashboard, Flag, ImageIcon, Upload, RotateCcw, BookOpen, X,
-  Lock, Copy, Check, ZoomIn, Camera, Scan, Clock, Plus,
+  Lock, Copy, Check, ZoomIn, Camera, Scan, Clock, Plus, FileText, Download, ExternalLink,
 } from 'lucide-react';
 import API from '../../src/lib/api';
 import { useLanguage, fill } from '../../src/lib/i18n';
@@ -617,6 +617,100 @@ function SellerProducts({ sellerId, onAuthError }) {
   );
 }
 
+// The seller's Business Registration (BR) certificate (a photo or a PDF), loaded only when an admin opens it.
+function SellerBusinessRegistration({ sellerId, onAuthError }) {
+  const { t } = useLanguage();
+  const a = t.admin;
+  const [state, setState] = useState({ loading: true, doc: null, missing: false, failed: false });
+  const [pdfUrl, setPdfUrl] = useState('');
+  // Keep the latest callback without reloading the document every time the parent re-renders
+  const onAuthErrorRef = useRef(onAuthError);
+  useEffect(() => {
+    onAuthErrorRef.current = onAuthError;
+  }, [onAuthError]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl = '';
+    // Each seller gets a fresh copy of this box (key={sellerId}), so it starts in the loading state
+    API.get(`/admin/sellers/${sellerId}/business-registration`)
+      .then((response) => {
+        if (cancelled) return;
+        const doc = response.data;
+        if (doc.contentType === 'application/pdf') {
+          // Browsers block opening a PDF "data:" address, so turn it into a private blob address
+          const bytes = Uint8Array.from(atob(doc.document.slice(doc.document.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+          objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+          setPdfUrl(objectUrl);
+        }
+        setState({ loading: false, doc, missing: false, failed: false });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        if (isAuthError(error)) onAuthErrorRef.current?.();
+        const missing = error.response?.status === 404;
+        setState({ loading: false, doc: null, missing, failed: !missing });
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [sellerId]);
+
+  const { loading, doc, missing, failed } = state;
+  const isPdf = doc?.contentType === 'application/pdf';
+  const href = isPdf ? pdfUrl : doc?.document;
+  const downloadName = doc?.fileName || (isPdf ? 'business-registration.pdf' : 'business-registration.jpg');
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white/80 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+      <h4 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+        <FileText className="h-4 w-4 text-brand-600" />
+        {a.brSectionTitle}
+      </h4>
+      {loading ? (
+        <ListMessage loading>{a.brLoading}</ListMessage>
+      ) : missing ? (
+        <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900 ring-1 ring-amber-200">
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          {a.brMissing}
+        </p>
+      ) : failed ? (
+        <p role="alert" className="text-sm text-red-700">{a.brLoadError}</p>
+      ) : (
+        <div className="space-y-3">
+          {isPdf ? (
+            <p className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-800 ring-1 ring-slate-200 dark:bg-slate-800/60 dark:text-slate-200 dark:ring-slate-700">
+              <FileText className="h-5 w-5 shrink-0 text-brand-700" />
+              <span className="truncate font-semibold">{doc.fileName || 'BR.pdf'}</span>
+              <span className="shrink-0 text-xs text-slate-500">PDF</span>
+            </p>
+          ) : (
+            <a href={href} target="_blank" rel="noopener noreferrer" className="block">
+              <Image src={doc.document} alt={a.brSectionTitle} width={900} height={640} unoptimized className="max-h-96 w-full rounded-xl border border-slate-200 bg-white object-contain" />
+            </a>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {isPdf && href && (
+              <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-sm font-bold text-white hover:bg-brand-700">
+                <ExternalLink className="h-4 w-4" />
+                {a.brOpen}
+              </a>
+            )}
+            {href && (
+              <a href={href} download={downloadName} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-50 px-4 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-100">
+                <Download className="h-4 w-4" />
+                {a.brDownload}
+              </a>
+            )}
+          </div>
+          {doc.uploadedAt && <p className="text-xs text-slate-500">{fill(a.brUploadedOn, { date: new Date(doc.uploadedAt).toLocaleDateString() })}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function SellerIdentityReview({ seller, onAuthError, onReviewed }) {
   const { t } = useLanguage();
   const a = t.admin;
@@ -1024,6 +1118,10 @@ function SellersPanel({ stats, onChanged, onAuthError }) {
                               ? a.identityReviewNotRequired
                               : a.identityReviewPending}
                       </p>
+                      <p className={`mt-1 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${seller.hasBusinessRegistration ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-amber-50 text-amber-900 ring-amber-200'}`}>
+                        <FileText className="h-3.5 w-3.5" />
+                        {seller.hasBusinessRegistration ? a.brUploadedBadge : a.brMissingBadge}
+                      </p>
                       <button
                         type="button"
                         onClick={() => setOpenId(open ? null : seller.id)}
@@ -1110,6 +1208,9 @@ function SellersPanel({ stats, onChanged, onAuthError }) {
                         }}
                       />
                     )}
+                    <div className="mb-4">
+                      <SellerBusinessRegistration key={seller.id} sellerId={seller.id} onAuthError={onAuthError} />
+                    </div>
                     <SellerProducts sellerId={seller.id} onAuthError={onAuthError} />
                   </div>
                 )}
@@ -1601,6 +1702,11 @@ function SellersPanel({ stats, onChanged, onAuthError }) {
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Business Registration (BR) certificate */}
+            <div className="mt-6">
+              <SellerBusinessRegistration key={viewingNicSeller.id} sellerId={viewingNicSeller.id} onAuthError={onAuthError} />
             </div>
 
             {/* In-Modal Action Footer */}
