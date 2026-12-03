@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
+import ReadabilityMenu from './ReadabilityMenu';
 import LanguageSelect from './LanguageSelect';
 import { useLanguage } from '../lib/i18n';
 import { initials } from '../lib/catalog';
@@ -509,7 +510,10 @@ export default function DashboardSidebar({
               {/* Utilities */}
               <div className="mt-6 border-t border-ink/10 pt-4 dark:border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
-                  <ThemeToggle />
+                  <div className="flex items-center gap-2">
+                    <ThemeToggle />
+                    <ReadabilityMenu align="left" />
+                  </div>
                   <LanguageSelect />
                 </div>
                 <button
@@ -596,6 +600,7 @@ export default function DashboardSidebar({
               </Link>
 
               <div className="flex items-center gap-2.5 pl-2.5 border-l border-ink/10 dark:border-white/10">
+                <ReadabilityMenu buttonClassName="!h-9 !w-9" />
                 <ThemeToggle className="!h-9 !w-9" />
                 <LanguageSelect />
 

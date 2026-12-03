@@ -20,6 +20,7 @@ import { openCart, useCart } from '../lib/cart';
 import { profilePhotoUrl } from '../lib/profilePhoto';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
+import ReadabilityMenu from './ReadabilityMenu';
 import LanguageSelect from './LanguageSelect';
 import CartDrawer from './CartDrawer';
 
@@ -313,6 +314,7 @@ export default function SiteHeader() {
 
               {/* Pod 2: Preferences (Display mode and language) */}
               <div className="hidden items-center gap-1 xl:flex">
+                <ReadabilityMenu buttonClassName="!h-7.5 !w-7.5 2xl:!h-8 2xl:!w-8" />
                 <ThemeToggle className="!h-7.5 !w-7.5 2xl:!h-8 2xl:!w-8" />
                 <LanguageSelect className="!h-7.5 2xl:!h-8" />
               </div>
@@ -327,6 +329,7 @@ export default function SiteHeader() {
 
               {/* Mobile & Tablet Hamburger Toggle (< xl) */}
               <div className="flex items-center gap-1 xl:hidden">
+                <ReadabilityMenu buttonClassName="!h-7.5 !w-7.5 sm:!h-8 sm:!w-8" />
                 <ThemeToggle className="!h-7.5 !w-7.5 sm:!h-8 sm:!w-8" />
                 <button
                   type="button"

@@ -9,7 +9,7 @@ import {
 import API from '../../src/lib/api';
 import { useLanguage, fill } from '../../src/lib/i18n';
 import { useSession, useHydrated } from '../../src/lib/auth';
-import { CATEGORIES, SAMPLE_PRODUCTS, getSeller, initials, messengerLink, whatsappOrderLink, withSampleProducts } from '../../src/lib/catalog';
+import { CATEGORIES, SAMPLE_PRODUCTS, formatPrice, getSeller, initials, messengerLink, whatsappOrderLink, withSampleProducts } from '../../src/lib/catalog';
 import ProductCard, { trackContactClick } from '../../src/components/ProductCard';
 import SearchAutocomplete from '../../src/components/SearchAutocomplete';
 import PriceTag from '../../src/components/DiscountBadge';
@@ -23,6 +23,8 @@ import { DotGrid, PageArt, Sparkle, Squiggle } from '../../src/components/Art';
 import { inputClass } from '../../src/components/form';
 import Portal from '../../src/components/Portal';
 import ProductReviews from '../../src/components/ProductReviews';
+import { joinForSpeech } from '../../src/lib/speech';
+import ListenButton from '../../src/components/ListenButton';
 import ReviewModal from '../../src/components/ReviewModal';
 import { profilePhotoUrl } from '../../src/lib/profilePhoto';
 import { addRecentProduct } from '../../src/lib/recentProducts';
@@ -94,7 +96,8 @@ function SellerLine({ product }) {
 
 // Full details in a pop-up: big picture, description, seller and contact actions
 function QuickView({ product, onClose }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const session = useSession();
   const s = t.store;
   const example = isExample(product);
   const seller = getSeller(product);
@@ -250,6 +253,15 @@ function QuickView({ product, onClose }) {
               {product.stock === 0 ? t.cart.outOfStock : fill(t.cart.stockLeft, { count: product.stock })}
             </p>
           )}
+          <ListenButton
+            className="mt-4"
+            label={product.title}
+            text={() => {
+              const rupees = { si: 'රුපියල්', ta: 'ரூபாய்' }[lang] || 'rupees';
+              const price = formatPrice(product.discount?.salePrice ?? product.price)?.replace('LKR', rupees) || t.priceOnRequest;
+              return joinForSpeech([product.title, price, product.description, seller.businessName && `${s.soldBy}: ${seller.businessName}`, seller.district]);
+            }}
+          />
           <p className="mt-4 text-sm leading-relaxed text-ink/70">{product.description}</p>
 
           <div className="mt-6 rounded-[22px] bg-cream p-4 ring-1 ring-ink/5">

@@ -5,6 +5,7 @@ import "./dark-theme.css";
 import "./glass-theme.css";
 import "./motion.css";
 import "./premium.css";
+import "./readability.css";
 import { LanguageProvider } from "../src/lib/i18n";
 import SiteFrame from "../src/components/SiteFrame";
 import AppShell from "../src/components/AppShell";
@@ -66,7 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var d=document.documentElement,l=localStorage;if(l.getItem('lang'))l.removeItem('lang');var s=l.getItem('lw-theme'),p=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p)){d.setAttribute('data-theme','dark');d.classList.add('dark');}else{d.removeAttribute('data-theme');d.classList.remove('dark');}var a=l.getItem('lw-accent');if(/^(ocean|forest|royal|slate)$/.test(a)){d.setAttribute('data-accent',a);}else{d.removeAttribute('data-accent');}var pt=l.getItem('lw-pattern');if(/^(dots|lattice|waves)$/.test(pt)){d.setAttribute('data-pattern',pt);}else{d.removeAttribute('data-pattern');}}catch(e){}`,
+            __html: `try{var d=document.documentElement,l=localStorage;if(l.getItem('lang'))l.removeItem('lang');var s=l.getItem('lw-theme'),p=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p)){d.setAttribute('data-theme','dark');d.classList.add('dark');}else{d.removeAttribute('data-theme');d.classList.remove('dark');}var a=l.getItem('lw-accent');if(/^(ocean|forest|royal|slate)$/.test(a)){d.setAttribute('data-accent',a);}else{d.removeAttribute('data-accent');}var pt=l.getItem('lw-pattern');if(/^(dots|lattice|waves)$/.test(pt)){d.setAttribute('data-pattern',pt);}else{d.removeAttribute('data-pattern');}var ts=l.getItem('lw-text-size');if(ts==='lg'||ts==='xl'){d.setAttribute('data-text-size',ts);}if(l.getItem('lw-contrast')==='high'){d.setAttribute('data-contrast','high');}}catch(e){}`,
           }}
         />
       </head>

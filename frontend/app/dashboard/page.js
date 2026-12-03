@@ -30,14 +30,14 @@ import {
 import API from '../../src/lib/api';
 import { useLanguage, fill } from '../../src/lib/i18n';
 import { useSession, useHydrated, clearSession, updateSessionUser, homePathFor } from '../../src/lib/auth';
-import { CATEGORIES, cleanMessengerUrl } from '../../src/lib/catalog';
-import { Field, inputClass } from '../../src/components/form';
+import { CATEGORIES } from '../../src/lib/catalog';
+import { inputClass } from '../../src/components/form';
 import ProductThumb from '../../src/components/ProductThumb';
 import PriceTag from '../../src/components/DiscountBadge';
 import SellerDiscountDialog from '../../src/components/SellerDiscountDialog';
 import SellerStatusBadge from '../../src/components/SellerStatusBadge';
 import ConfirmDialog from '../../src/components/ConfirmDialog';
-import ProductPhotosField from '../../src/components/ProductPhotosField';
+import AddProductWizard from '../../src/components/AddProductWizard';
 import ContactDetails from '../../src/components/ContactDetails';
 import Reveal from '../../src/components/Reveal';
 import CountUp from '../../src/components/CountUp';
@@ -47,7 +47,6 @@ import { profilePhotoUrl } from '../../src/lib/profilePhoto';
 import { Lotus, PageArt } from '../../src/components/Art';
 import DashboardSidebar from '../../src/components/DashboardSidebar';
 import SellerInsights from '../../src/components/SellerInsights';
-import Portal from '../../src/components/Portal';
 
 const isAuthError = (err) => [401, 403].includes(err.response?.status);
 
@@ -107,262 +106,6 @@ function StatCard({ icon: Icon, label, value, sub, tone = 'green', trend, delay 
         </div>
       </div>
     </Reveal>
-  );
-}
-
-function AddProductModal({ onClose, onAdded, sellerStatus }) {
-  const { t, lang } = useLanguage();
-  const f = t.dash.form;
-  const isApproved = sellerStatus === 'APPROVED';
-  const isRejected = sellerStatus === 'REJECTED';
-  const [form, setForm] = useState({
-    title: '',
-    price: '',
-    stock: '',
-    category: CATEGORIES[0],
-    discountPercent: '',
-    discountEndsAt: '',
-    messengerUrl: '',
-    description: '',
-  });
-  const [photos, setPhotos] = useState([]);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [messengerError, setMessengerError] = useState('');
-
-  useEffect(() => {
-    const closeOnEscape = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [onClose]);
-
-  const update = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-    if (e.target.name === 'messengerUrl') setMessengerError('');
-  };
-
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!isApproved) {
-      setError(
-        isRejected
-          ? (lang === 'si' ? 'ඔබේ අලෙවිකරු ගිණුම ප්‍රතික්ෂේප කර ඇත. ඔබට නව භාණ්ඩ එක් කළ නොහැක.' : 'Your seller account has been rejected. You cannot add products.')
-          : (lang === 'si' ? 'ඔබේ අලෙවිකරු ගිණුම තවමත් අනුමත වී නැත.' : 'Your seller account is pending approval.')
-      );
-      return;
-    }
-    setError('');
-    if (cleanMessengerUrl(form.messengerUrl) === null) {
-      setMessengerError(f.messengerInvalid);
-      document.getElementById('messengerUrl')?.focus();
-      return;
-    }
-    if (form.stock !== '' && (!Number.isInteger(Number(form.stock)) || Number(form.stock) < 0 || Number(form.stock) > 1000000)) {
-      setError(f.stockInvalid);
-      return;
-    }
-    setMessengerError('');
-    setSaving(true);
-    try {
-      await API.post('/products', {
-        title: form.title.trim(),
-        description: form.description.trim(),
-        category: form.category,
-        price: form.price === '' ? null : Number(form.price),
-        stock: form.stock === '' ? null : Number(form.stock),
-        discountPercent: form.discountPercent === '' ? null : Number(form.discountPercent),
-        discountEndsAt: form.discountEndsAt || null,
-        images: photos,
-        messengerUrl: form.messengerUrl.trim(),
-      });
-      onAdded();
-    } catch (err) {
-      const code = err.response?.data?.code;
-      setError(
-        code === 'TOO_MANY_IMAGES' || code === 'INVALID_IMAGE'
-          ? t.productPhotos.errors[code]
-          : t.discount.errors[code] ||
-            (err.response?.status === 413 ? t.productPhotos.errors.big : f.error)
-      );
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Portal>
-      <div
-        className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-xs"
-        onClick={onClose}
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="add-product-title"
-          onClick={(e) => e.stopPropagation()}
-          className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-[22px] sm:rounded-[28px] border border-ink/10 bg-white p-4 sm:p-6 shadow-2xl dark:border-white/10 dark:bg-slate-900 dark:text-white"
-        >
-          <div className="mb-5 flex items-center justify-between border-b border-ink/10 pb-4 dark:border-white/10">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-magenta/10 text-magenta dark:bg-magenta/20 dark:text-magenta-light">
-                <Plus className="h-5 w-5" />
-              </span>
-              <h2 id="add-product-title" className="text-lg font-extrabold">
-                {f.title}
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={f.cancel}
-              className="rounded-full p-1.5 text-slate-400 hover:bg-ink/5 hover:text-slate-600 dark:hover:bg-white/10 dark:hover:text-white"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          {isRejected && (
-            <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-800 dark:border-red-800/40 dark:bg-red-950/40 dark:text-red-300">
-              <CircleX className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
-              <span>
-                {lang === 'si'
-                  ? 'ඔබේ අලෙවිකරු ගිණුම ප්‍රතික්ෂේප කර ඇත. ඔබට නව භාණ්ඩ එක් කළ නොහැක.'
-                  : lang === 'ta'
-                  ? 'உங்கள் கணக்கு நிராகரிக்கப்பட்டது. புதிய தயாரிப்புகளைச் சேர்க்க முடியாது.'
-                  : 'Your seller account has been rejected. You cannot add new products.'}
-              </span>
-            </div>
-          )}
-
-          <form onSubmit={submit} className="space-y-4">
-            <Field label={f.name} required>
-              <input
-                name="title"
-                value={form.title}
-                onChange={update}
-                placeholder={f.namePlaceholder}
-                required
-                maxLength={120}
-                className={inputClass(false)}
-              />
-            </Field>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={f.price}>
-                <input
-                  name="price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.price}
-                  onChange={update}
-                  placeholder="0.00"
-                  className={inputClass(false)}
-                />
-              </Field>
-
-              <Field label={f.category} required>
-                <select name="category" value={form.category} onChange={update} className={inputClass(false)}>
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {t.categories[c] || c}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-
-            <Field label={f.stock} hint={f.stockHint}>
-              <input
-                name="stock"
-                type="number"
-                min="0"
-                max="1000000"
-                step="1"
-                inputMode="numeric"
-                value={form.stock}
-                onChange={update}
-                placeholder={f.stockUntracked}
-                className={inputClass(false)}
-              />
-            </Field>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t.discount.percent}>
-                <input
-                  name="discountPercent"
-                  type="number"
-                  min="1"
-                  max="90"
-                  value={form.discountPercent}
-                  onChange={update}
-                  placeholder="e.g. 15"
-                  className={inputClass(false)}
-                />
-              </Field>
-              <Field label={t.discount.endsAt}>
-                <input
-                  name="discountEndsAt"
-                  type="date"
-                  value={form.discountEndsAt}
-                  onChange={update}
-                  className={inputClass(false)}
-                />
-              </Field>
-            </div>
-
-            <Field label={f.messenger} hint={f.messengerHint}>
-              <input
-                id="messengerUrl"
-                name="messengerUrl"
-                value={form.messengerUrl}
-                onChange={update}
-                placeholder="https://m.me/yourpage or username"
-                className={inputClass(Boolean(messengerError))}
-              />
-              {messengerError && <p className="mt-1 text-xs text-red-500">{messengerError}</p>}
-            </Field>
-
-            <Field label={f.desc}>
-              <textarea
-                name="description"
-                value={form.description}
-                onChange={update}
-                rows={3}
-                placeholder={f.descPlaceholder}
-                className={inputClass(false)}
-              />
-            </Field>
-
-            <ProductPhotosField value={photos} photos={photos} onChange={setPhotos} />
-
-            {error && (
-              <p className="rounded-xl bg-red-50 p-3 text-xs font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400">
-                {error}
-              </p>
-            )}
-
-            <div className="flex items-center justify-end gap-3 pt-3">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                className="rounded-full px-4 py-2 text-xs font-bold text-slate-500 hover:bg-ink/5 dark:text-slate-400 dark:hover:bg-white/10"
-              >
-                {f.cancel}
-              </button>
-              <button
-                type="submit"
-                disabled={saving || !isApproved}
-                className="btn-shine inline-flex items-center gap-2 rounded-full bg-linear-to-r from-magenta to-saffron px-5 py-2 text-xs font-bold text-white shadow-md shadow-magenta/25 hover:opacity-95 disabled:opacity-50"
-              >
-                {saving && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                {saving ? f.saving : f.submit}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </Portal>
   );
 }
 
@@ -1222,7 +965,7 @@ export default function DashboardPage() {
 
       {/* Modals & Dialogs */}
       {showAddProduct && (
-        <AddProductModal
+        <AddProductWizard
           sellerStatus={sellerStatus}
           onClose={() => setShowAddProduct(false)}
           onAdded={productAdded}

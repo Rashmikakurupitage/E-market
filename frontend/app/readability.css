@@ -1,0 +1,211 @@
+/* ==========================================================================
+   Reading helpers: text size (A / A+ / A++), high contrast, Listen buttons
+   and the step-by-step "Add product" wizard.
+
+   Text size and contrast are set on <html> by src/lib/readability.js:
+     <html data-text-size="lg|xl" data-contrast="high">
+   The whole site is sized in rem, so changing the <html> font size makes
+   text, buttons and spacing grow together, like a gentle zoom.
+   ========================================================================== */
+
+/* ---------- Text size ---------- */
+/* Normal is 16px on computers and 14px on phones (see glass-theme.css). */
+:root[data-text-size='lg'] {
+  font-size: 18px;
+}
+:root[data-text-size='xl'] {
+  font-size: 20px;
+}
+@media (max-width: 639px) {
+  :root[data-text-size='lg'] {
+    font-size: 16px;
+  }
+  :root[data-text-size='xl'] {
+    font-size: 18px;
+  }
+}
+
+/* Labels written in fixed pixels don't follow the <html> size, so lift them too */
+:root:is([data-text-size='lg'], [data-text-size='xl'])
+  :is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-\[13px\]) {
+  font-size: 0.75rem;
+}
+/* ...but the header's three-language site name must still fit on one line */
+:root:is([data-text-size='lg'], [data-text-size='xl']) header.sticky :is(.text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\]) {
+  font-size: 11px;
+}
+/* Long words (Sinhala/Tamil) should wrap rather than push the page sideways */
+:root:is([data-text-size='lg'], [data-text-size='xl']) main :is(h1, h2, h3, p, li, dd) {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- High contrast ---------- */
+:root[data-contrast='high'] {
+  --color-magenta: #8f1a4a;
+  --color-magenta-dark: #6d1238;
+  --glass-fill: #ffffff;
+  --glass-fill-strong: #ffffff;
+  --glass-sheen: #ffffff;
+  --glass-edge: #1e2029;
+  --glass-line: rgb(30 32 41 / 0.55);
+  --glass-blur: none;
+}
+:root[data-contrast='high'][data-theme='dark'] {
+  --color-magenta: #a3205a;
+  --color-magenta-dark: #7d1645;
+  --glass-fill: #0b0d12;
+  --glass-fill-strong: #0b0d12;
+  --glass-sheen: #0b0d12;
+  --glass-edge: #ffffff;
+  --glass-line: rgb(255 255 255 / 0.6);
+}
+
+:root[data-contrast='high'][data-theme='dark'] :is(.text-magenta, [class*='dark\:text-magenta'], [class*='dark\:text-pink-']) {
+  color: #ffa6cf !important;
+}
+
+/* Plain background, no see-through layers or moving glows behind text */
+:root[data-contrast='high'] body.bg-mesh {
+  background: #ffffff !important;
+}
+:root[data-contrast='high'][data-theme='dark'] body.bg-mesh {
+  background: #000000 !important;
+}
+:root[data-contrast='high'] #page-pattern-layer,
+:root[data-contrast='high'] body.bg-mesh::before,
+:root[data-contrast='high'] body.bg-mesh::after {
+  display: none !important;
+}
+:root[data-contrast='high'] * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  text-shadow: none !important;
+}
+
+/* Faded grey text becomes full-strength text */
+:root[data-contrast='high']
+  :is([class*='text-ink\/'], [class*='text-slate-3'], [class*='text-slate-4'], [class*='text-slate-5'], [class*='text-slate-6'], [class*='text-gray-4'], [class*='text-gray-5'], [class*='text-gray-6'], [class*='text-black\/']) {
+  color: #1e2029 !important;
+}
+:root[data-contrast='high'][data-theme='dark']
+  :is([class*='text-ink\/'], [class*='text-slate-'], [class*='text-gray-'], [class*='text-white\/'], [class*='dark\:text-slate-']) {
+  color: #ffffff !important;
+}
+/* ...except on dark and coloured buttons and banners, which keep light text */
+:root[data-contrast='high']:not([data-theme='dark'])
+  :is(.bg-ink, .bg-magenta, .bg-slate-800, .bg-slate-900, .bg-slate-950, .from-magenta, .bg-red-600, .bg-emerald-600)
+  :is([class*='text-slate-'], [class*='text-ink\/']) {
+  color: #ffffff !important;
+}
+
+/* Clear edges on cards, boxes and fields */
+:root[data-contrast='high'] :is([class*='border-ink\/'], [class*='border-slate-'], [class*='border-white\/']) {
+  border-color: rgb(30 32 41 / 0.7) !important;
+}
+:root[data-contrast='high'][data-theme='dark'] :is([class*='border-ink\/'], [class*='border-slate-'], [class*='border-white\/']) {
+  border-color: rgb(255 255 255 / 0.7) !important;
+}
+:root[data-contrast='high'] :is([class*='ring-ink\/'], [class*='ring-white\/']) {
+  --tw-ring-color: rgb(30 32 41 / 0.6) !important;
+}
+:root[data-contrast='high'][data-theme='dark'] :is([class*='ring-ink\/'], [class*='ring-white\/']) {
+  --tw-ring-color: rgb(255 255 255 / 0.6) !important;
+}
+:root[data-contrast='high'] :is(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], .bg-transparent, .border-0, .border-none) {
+  border: 2px solid #1e2029 !important;
+  background: #ffffff !important;
+  color: #1e2029 !important;
+}
+:root[data-contrast='high'][data-theme='dark'] :is(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], .bg-transparent, .border-0, .border-none) {
+  border-color: #ffffff !important;
+  background: #000000 !important;
+  color: #ffffff !important;
+}
+:root[data-contrast='high'] ::placeholder {
+  color: #4b4f5c !important;
+  opacity: 1;
+}
+:root[data-contrast='high'][data-theme='dark'] ::placeholder {
+  color: #c9ccd6 !important;
+}
+
+/* Links inside reading text are underlined, so they don't rely on colour alone */
+:root[data-contrast='high'] main :is(p, li, dd) a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A thick, clear focus ring for keyboard users */
+:root[data-contrast='high'] :focus-visible {
+  outline: 3px solid #1e2029 !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 6px #ffd400 !important;
+}
+:root[data-contrast='high'][data-theme='dark'] :focus-visible {
+  outline-color: #ffffff !important;
+}
+
+/* ---------- Listen button ---------- */
+@keyframes listen-pulse {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.listen-pulse {
+  animation: listen-pulse 1.2s ease-out infinite;
+}
+
+/* ---------- Add product wizard ---------- */
+@keyframes wizard-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.wizard-step {
+  animation: wizard-step-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.wizard-progress {
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes wizard-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.wizard-panel {
+  animation: wizard-panel-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .listen-pulse,
+  .wizard-step,
+  .wizard-panel {
+    animation: none !important;
+  }
+  .wizard-progress {
+    transition: none;
+  }
+}
+
+/* Solid header and bottom tab bar, so page content never shows through them */
+:root[data-contrast='high'] :is(header.sticky, header.fixed, .bottom-tabs) {
+  background: #ffffff !important;
+}
+:root[data-contrast='high'][data-theme='dark'] :is(header.sticky, header.fixed, .bottom-tabs) {
+  background: #000000 !important;
+}
