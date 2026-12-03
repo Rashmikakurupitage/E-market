@@ -35,7 +35,7 @@ router.get('/', ttsLimiter, async (req, res) => {
     if (['TTS_OFF', 'TTS_NOT_CONFIGURED'].includes(error.code)) {
       return res.status(503).json({ code: error.code, message: error.message });
     }
-    console.warn('Text-to-speech failed:', error.message);
+    console.warn(`Text-to-speech failed (${lang}): ${error.message}`);
     return res.status(502).json({ code: 'TTS_FAILED', message: 'The voice service is not available right now.' });
   }
 });

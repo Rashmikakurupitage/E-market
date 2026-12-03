@@ -36,6 +36,26 @@ const TEXT = {
   },
 };
 
+// A short reason after the message, so whoever runs the website knows what to fix
+const HINTS = {
+  en: {
+    'no-server': 'the website server could not be reached',
+    'backend-old': 'restart the backend server so it has the new voice feature',
+    'voice-blocked': 'the voice service did not answer; see the backend window',
+    'voice-off': 'the server voice is turned off',
+    busy: 'too many requests, try again in a minute',
+    'play-blocked': 'this browser blocked the sound',
+  },
+  si: {
+    'no-server': 'වෙබ් සර්වරයට සම්බන්ධ විය නොහැක',
+    'backend-old': 'නව හඬ විශේෂාංගය සඳහා backend සර්වරය නැවත ආරම්භ කරන්න',
+    'voice-blocked': 'හඬ සේවාව පිළිතුරු දුන්නේ නැත; backend කවුළුව බලන්න',
+    'voice-off': 'සර්වර හඬ අක්‍රිය කර ඇත',
+    busy: 'ඉල්ලීම් වැඩියි, මිනිත්තුවකින් නැවත උත්සාහ කරන්න',
+    'play-blocked': 'මෙම බ්‍රව්සරය ශබ්දය අවහිර කළා',
+  },
+};
+
 // A big, friendly "Listen" button that reads `text` aloud in the site language.
 //   text: a string, or a function that returns the string when pressed (so it is always up to date)
 //   size: "md" (default) or "sm"
@@ -63,7 +83,9 @@ export default function ListenButton({ text, size = 'md', label, className = '' 
     const value = typeof text === 'function' ? text() : text;
     // speak() starts the sound straight away; phones only allow sound that starts inside a tap
     const result = await speak(value, lang, id);
-    if (result !== 'ok') setProblem(s[result === 'no-voice' ? 'noVoice' : result] || s.error);
+    if (result === 'ok') return;
+    const reason = result.startsWith('no-voice:') ? result.slice(9) : '';
+    setProblem(`${s.noVoice}${reason ? ` (${HINTS[lang]?.[reason] || HINTS.en[reason] || reason})` : ''}`);
   };
 
   const small = size === 'sm';
