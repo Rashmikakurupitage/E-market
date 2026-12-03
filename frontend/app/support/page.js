@@ -206,6 +206,8 @@ export default function Support() {
     personal: t.register.sectionPersonal,
     business: t.register.sectionBusiness,
     contact: t.register.sectionContact,
+    brTakePhoto: t.register.brTakePhoto,
+    brChooseFile: t.register.brChooseFile,
     sameAsPhone: t.register.sameAsPhone,
     sendCode: t.loginPage.sendCode,
     verify: t.loginPage.verify,

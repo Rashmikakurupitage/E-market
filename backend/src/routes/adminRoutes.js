@@ -12,6 +12,7 @@ const {
   removeCustomer,
   listSellers,
   getSellerIdentityDocuments,
+  getSellerBusinessRegistration,
   reviewSellerIdentity,
   getSellerProducts,
   getSellerVerification,
@@ -51,6 +52,7 @@ router.get('/sellers', listSellers);
 router.get('/sellers/:id/verification', getSellerVerification);
 router.patch('/sellers/:id/photos', updateSellerPhotos);
 router.get('/sellers/:id/identity-documents', getSellerIdentityDocuments);
+router.get('/sellers/:id/business-registration', getSellerBusinessRegistration);
 router.patch('/sellers/:id/identity-review', reviewSellerIdentity);
 router.get('/sellers/:id/products', getSellerProducts);
 router.patch('/sellers/:id/status', setSellerStatus);

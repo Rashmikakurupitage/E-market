@@ -13,7 +13,7 @@ export const legalContent = {
           paragraphs: [
             'Account information: your name, email address, phone number, password credential and account role. Passwords are stored as password hashes, not as readable passwords.',
             'Seller information: business name, district, description, contact links, products and related account or approval information.',
-            'New seller identity review: the NIC number, images of the NIC front and back, and a camera-captured selfie. Images are encrypted, visible only to authorized administrators for manual review, and deleted after an identity review decision. The platform does not perform automated face recognition or liveness analysis.',
+            'New seller identity review: the NIC number, images of the NIC front and back, and a camera-captured selfie. Images are encrypted, visible only to authorized administrators for manual review, and deleted after an identity review decision. The platform does not perform automated face recognition or liveness analysis. Sellers also upload a Business Registration (BR) certificate (photo or PDF), which is encrypted and visible only to authorized administrators.',
             'Order information: where the ordering feature is used, the delivery name, phone number, address, district, order contents and order status.',
             'Platform activity: product contact clicks may be recorded with the product, seller, contact platform and time to provide seller analytics. The site also stores necessary session, language and shopping preferences in your browser.',
           ],
@@ -46,7 +46,7 @@ export const legalContent = {
           heading: 'Retention and your choices',
           paragraphs: [
             'Information is kept for as long as needed to operate the account and service, maintain order and activity records, resolve disputes, and meet applicable legal requirements. Actual retention periods depend on the record and operational requirements.',
-            'Seller NIC images and the registration selfie are deleted when an administrator records the identity review decision. The review decision and status may remain with the seller account.',
+            'Seller NIC images and the registration selfie are deleted when an administrator records the identity review decision. The review decision and status may remain with the seller account. The BR certificate is kept, encrypted, with the seller account so administrators can confirm the business, and is deleted if the application is rejected.',
             'You may ask to access, correct or request deletion of your personal information, subject to identity checks, other people’s rights, records that must be retained, and applicable law. Use the official support or privacy contact published by the platform operator. Do not send passwords or identity documents through public channels.',
           ],
         },
@@ -133,7 +133,7 @@ export const legalContent = {
           paragraphs: [
             'ගිණුම් තොරතුරු: ඔබේ නම, email ලිපිනය, දුරකථන අංකය, මුරපද අක්තපත්‍රය සහ ගිණුම් වර්ගය. මුරපද ගබඩා කරන්නේ කියවිය හැකි මුරපද ලෙස නොව ආරක්ෂිත hash අගයන් ලෙසය.',
             'වික्रेතා තොරතුරු: ව්‍යාපාර නාමය, දිස්ත්‍රික්කය, විස්තරය, සම්බන්ධතා සබැඳි, නිෂ්පාදන සහ අදාළ ගිණුම් හෝ අනුමැති තොරතුරු.',
-            'නව ව්‍යවසායිකා ලියාපදිංචි කිරීමේදී NIC අංකය, NIC ඉදිරිපස හා පිටුපස රූප සහ කැමරාවෙන් ගත් සෙල්ෆියක් රැස් කරයි. රූප සංකේතනය කර, අතින් සමාලෝචනය සඳහා බලයලත් පරිපාලකයින්ට පමණක් පෙන්වා, හැඳුනුම්පත් සමාලෝචන තීරණයෙන් පසු මකා දමයි. ස්වයංක්‍රීය මුහුණු හඳුනාගැනීමක් හෝ සජීවීභාව විශ්ලේෂණයක් සිදු නොවේ.',
+            'නව ව්‍යවසායිකා ලියාපදිංචි කිරීමේදී NIC අංකය, NIC ඉදිරිපස හා පිටුපස රූප සහ කැමරාවෙන් ගත් සෙල්ෆියක් රැස් කරයි. රූප සංකේතනය කර, අතින් සමාලෝචනය සඳහා බලයලත් පරිපාලකයින්ට පමණක් පෙන්වා, හැඳුනුම්පත් සමාලෝචන තීරණයෙන් පසු මකා දමයි. ස්වයංක්‍රීය මුහුණු හඳුනාගැනීමක් හෝ සජීවීභාව විශ්ලේෂණයක් සිදු නොවේ. විකුණුම්කරුවන් ව්‍යාපාර ලියාපදිංචි සහතිකය (BR) (ඡායාරූපයක් හෝ PDF) ද උඩුගත කරයි; එය සංකේතනය කර බලයලත් පරිපාලකයින්ට පමණක් පෙන්වයි.',
             'ඇණවුම් තොරතුරු: ඇණවුම් පහසුකම භාවිත කරන විට භාරදීමේ නම, දුරකථන අංකය, ලිපිනය, දිස්ත්‍රික්කය, ඇණවුම් අයිතම සහ තත්ත්වය.',
             'සේවා භාවිත තොරතුරු: විකුණුම්කරුගේ සංඛ්‍යාලේඛන සැපයීමට නිෂ්පාදනය, විකුණුම්කරු, සම්බන්ධතා වේදිකාව සහ වේලාව ඇතුළුව නිෂ්පාදන සම්බන්ධතා ක්ලික් කිරීම් සටහන් කළ හැක. සැසිය, භාෂාව සහ සාප්පු තේරීම් සඳහා අවශ්‍ය තොරතුරු ඔබේ බ්‍රවුසරයේ ද ගබඩා වේ.',
           ],
@@ -167,7 +167,7 @@ export const legalContent = {
           heading: 'තොරතුරු තබාගැනීම සහ ඔබේ තේරීම්',
           paragraphs: [
             'ගිණුම සහ සේවාව පවත්වාගෙන යාමට, ඇණවුම් හා ක්‍රියාකාරකම් වාර්තා තබාගැනීමට, ආරවුල් විසඳීමට සහ අදාළ නීතිමය අවශ්‍යතා සපුරාලීමට අවශ්‍ය කාලය තෙක් තොරතුරු තබාගත හැක. සැබෑ කාලසීමාව වාර්තාව සහ මෙහෙයුම් අවශ්‍යතා අනුව වෙනස් වේ.',
-            'පරිපාලකයෙකු හැඳුනුම්පත් සමාලෝචන තීරණය සටහන් කළ පසු විකුණුම්කරුගේ NIC රූප සහ ලියාපදිංචි සෙල්ෆිය මකා දමයි. සමාලෝචන තීරණය සහ තත්ත්වය ගිණුම සමඟ තබාගත හැක.',
+            'පරිපාලකයෙකු හැඳුනුම්පත් සමාලෝචන තීරණය සටහන් කළ පසු විකුණුම්කරුගේ NIC රූප සහ ලියාපදිංචි සෙල්ෆිය මකා දමයි. සමාලෝචන තීරණය සහ තත්ත්වය ගිණුම සමඟ තබාගත හැක. BR සහතිකය ව්‍යාපාරය තහවුරු කිරීම සඳහා සංකේතනය කර ගිණුම සමඟ තබා ගන්නා අතර, අයදුම්පත ප්‍රතික්ෂේප වුවහොත් මකා දමයි.',
             'පරිපාලකයෙකු හැඳුනුම්පත් සමාලෝචன තීරණය සටහන් කළதும் විකුණුම්කරුගේ NIC රූப සහ ලියාපදිංචி සෙල්සி මකා දමයි. සමාලோசன தೀරණය සහ තත්ත්වය ගිණුම සමඟ තබාගත හැක.',
             'අනන්‍යතාව තහවුරු කිරීම, අන් අයගේ අයිතිවාසිකම්, රඳවා තබාගත යුතු වාර්තා සහ අදාළ නීතියට යටත්ව ඔබේ තොරතුරු වෙත ප්‍රවේශය, නිවැරදි කිරීම හෝ මකා දැමීම ඉල්ලා සිටිය හැක. වේදිකාවේ නිල සහාය හෝ රහස්‍යතා සම්බන්ධතා ක්‍රමය භාවිත කරන්න. මුරපද හෝ හැඳුනුම් ලේඛන පොදු මාර්ගවලින් නොයවන්න.',
           ],
@@ -255,7 +255,7 @@ export const legalContent = {
           paragraphs: [
             'கணக்குத் தகவல்கள்: உங்கள் பெயர், மின்னஞ்சல் முகவரி, தொலைபேசி எண், கடவுச்சொல் சான்று மற்றும் கணக்கு வகை. கடவுச்சொற்கள் வாசிக்கக்கூடிய வடிவில் அல்ல; hash செய்யப்பட்ட மதிப்புகளாகச் சேமிக்கப்படுகின்றன.',
             'விற்பனையாளர் தகவல்கள்: வணிகப் பெயர், மாவட்டம், விளக்கம், தொடர்பு இணைப்புகள், தயாரிப்புகள் மற்றும் தொடர்புடைய கணக்கு அல்லது ஒப்புதல் தகவல்கள்.',
-            'புதிய விற்பனையாளர் பதிவின்போது NIC எண், NIC முன் மற்றும் பின் பக்கப் படங்கள், கேமராவில் எடுத்த செல்ஃபி ஆகியவை சேகரிக்கப்படும். படங்கள் குறியாக்கம் செய்யப்பட்டு, கைமுறை மதிப்பாய்வுக்காக அங்கீகரிக்கப்பட்ட நிர்வாகிகளுக்கு மட்டுமே காட்டப்பட்டு, அடையாள மதிப்பாய்வு முடிவுக்குப் பிறகு நீக்கப்படும். தானியங்கி முக அடையாளமோ நேரலைச் சரிபார்ப்போ செய்யப்படாது.',
+            'புதிய விற்பனையாளர் பதிவின்போது NIC எண், NIC முன் மற்றும் பின் பக்கப் படங்கள், கேமராவில் எடுத்த செல்ஃபி ஆகியவை சேகரிக்கப்படும். படங்கள் குறியாக்கம் செய்யப்பட்டு, கைமுறை மதிப்பாய்வுக்காக அங்கீகரிக்கப்பட்ட நிர்வாகிகளுக்கு மட்டுமே காட்டப்பட்டு, அடையாள மதிப்பாய்வு முடிவுக்குப் பிறகு நீக்கப்படும். தானியங்கி முக அடையாளமோ நேரலைச் சரிபார்ப்போ செய்யப்படாது. விற்பனையாளர்கள் வணிகப் பதிவுச் சான்றிதழையும் (BR) (புகைப்படம் அல்லது PDF) பதிவேற்றுவர்; அது குறியாக்கம் செய்யப்பட்டு அங்கீகரிக்கப்பட்ட நிர்வாகிகளுக்கு மட்டுமே காட்டப்படும்.',
             'ஆர்டர் தகவல்கள்: ஆர்டர் வசதி பயன்படுத்தப்படும் போது, விநியோகப் பெயர், தொலைபேசி எண், முகவரி, மாவட்டம், ஆர்டர் விவரங்கள் மற்றும் நிலை.',
             'தளச் செயல்பாடு: விற்பனையாளர் புள்ளிவிவரங்களுக்காக தயாரிப்பு, விற்பனையாளர், தொடர்புத் தளம் மற்றும் நேரம் உள்ளிட்ட தொடர்புக் கிளிக்குகள் பதிவு செய்யப்படலாம். அமர்வு, மொழி மற்றும் ஷாப்பிங் விருப்பங்களுக்குத் தேவையான தகவல்களும் உங்கள் உலாவியில் சேமிக்கப்படும்.',
           ],
@@ -288,7 +288,7 @@ export const legalContent = {
           heading: 'தகவல் வைத்திருக்கும் காலமும் உங்கள் தேர்வுகளும்',
           paragraphs: [
             'கணக்கு மற்றும் சேவையை இயக்க, ஆர்டர் மற்றும் செயல்பாட்டு பதிவுகளைப் பராமரிக்க, தகராறுகளைத் தீர்க்க மற்றும் பொருந்தும் சட்டத் தேவைகளைப் பூர்த்தி செய்யத் தேவையான காலம் வரை தகவல்கள் வைக்கப்படும். உண்மையான காலம் பதிவு வகை மற்றும் செயல்பாட்டுத் தேவைகளைப் பொறுத்தது.',
-            'நிர்வாகி அடையாள மதிப்பாய்வு முடிவைப் பதிவு செய்ததும் விற்பனையாளரின் NIC படங்களும் பதிவின்போதைய செல்ஃபியும் நீக்கப்படும். மதிப்பாய்வு முடிவும் நிலையும் விற்பனையாளர் கணக்குடன் தொடர்ந்து இருக்கலாம்.',
+            'நிர்வாகி அடையாள மதிப்பாய்வு முடிவைப் பதிவு செய்ததும் விற்பனையாளரின் NIC படங்களும் பதிவின்போதைய செல்ஃபியும் நீக்கப்படும். மதிப்பாய்வு முடிவும் நிலையும் விற்பனையாளர் கணக்குடன் தொடர்ந்து இருக்கலாம். வணிகத்தை உறுதிப்படுத்த BR சான்றிதழ் குறியாக்கம் செய்யப்பட்டு கணக்குடன் வைக்கப்படும்; விண்ணப்பம் நிராகரிக்கப்பட்டால் நீக்கப்படும்.',
             'அடையாளச் சரிபார்ப்பு, பிறரின் உரிமைகள், வைத்திருக்க வேண்டிய பதிவுகள் மற்றும் பொருந்தும் சட்டத்திற்கு உட்பட்டு, உங்கள் தகவலை அணுக, திருத்த அல்லது நீக்கக் கோரலாம். தளத்தின் அதிகாரப்பூர்வ ஆதரவு அல்லது தனியுரிமைத் தொடர்பைப் பயன்படுத்துங்கள். கடவுச்சொற்களையோ அடையாள ஆவணங்களையோ பொதுவான வழிகளில் அனுப்ப வேண்டாம்.',
           ],
         },

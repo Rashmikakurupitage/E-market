@@ -166,6 +166,12 @@ model SellerIdentityDocuments {
   backType   String?
   selfie     Bytes?        @db.ByteA
   selfieType String?
+  // Business Registration (BR) certificate: a photo or PDF, encrypted like the NIC images.
+  // Kept after the identity review so the admin can check it before approving the seller.
+  businessRegistration     Bytes?    @db.ByteA
+  businessRegistrationType String?
+  businessRegistrationName String?
+  businessRegistrationAt   DateTime?
   createdAt  DateTime      @default(now())
 }
 
