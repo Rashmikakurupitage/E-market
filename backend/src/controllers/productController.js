@@ -378,6 +378,99 @@ exports.getSellerOverview = async (req, res) => {
   }
 };
 
+// Seller sales report: money earned month by month and the products that sell the most.
+// Months follow Sri Lanka time (UTC+5:30). An order counts in the month it was placed.
+// "Earned" is delivered orders only; "on the way" is orders that are placed but not yet delivered.
+const SL_OFFSET_MS = 330 * 60 * 1000;
+const slMonthKey = (date) => {
+  const d = new Date(new Date(date).getTime() + SL_OFFSET_MS);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+const REPORT_MONTHS = [3, 6, 12];
+
+exports.getSellerSalesReport = async (req, res) => {
+  try {
+    const seller = await prisma.sellerProfile.findUnique({ where: { userId: req.user.userId }, select: { id: true } });
+    if (!seller) return res.status(403).json({ message: 'Only seller accounts have this.' });
+
+    const months = REPORT_MONTHS.includes(Number(req.query.months)) ? Number(req.query.months) : 6;
+    // First day of the oldest month in the report, at midnight Sri Lanka time
+    const nowSl = new Date(Date.now() + SL_OFFSET_MS);
+    const start = new Date(Date.UTC(nowSl.getUTCFullYear(), nowSl.getUTCMonth() - (months - 1), 1) - SL_OFFSET_MS);
+
+    const orders = await prisma.order.findMany({
+      where: { sellerId: seller.id, createdAt: { gte: start }, status: { not: 'CANCELLED' } },
+      select: { status: true, total: true, createdAt: true, items: { select: { productId: true, title: true, quantity: true, price: true } } },
+      take: 20000
+    });
+
+    const monthKeys = Array.from({ length: months }, (_, index) => {
+      const d = new Date(Date.UTC(nowSl.getUTCFullYear(), nowSl.getUTCMonth() - (months - 1) + index, 1));
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    });
+    const byMonth = new Map(monthKeys.map((key) => [key, { month: key, earned: 0, onTheWay: 0, orders: 0, units: 0 }]));
+    const byProduct = new Map();
+    let earned = 0;
+    let onTheWay = 0;
+    let deliveredOrders = 0;
+
+    for (const order of orders) {
+      const row = byMonth.get(slMonthKey(order.createdAt));
+      const total = Number(order.total || 0);
+      const delivered = order.status === 'DELIVERED';
+      if (delivered) {
+        earned += total;
+        deliveredOrders += 1;
+      } else {
+        onTheWay += total;
+      }
+      if (row) {
+        row.orders += 1;
+        if (delivered) row.earned += total;
+        else row.onTheWay += total;
+      }
+      for (const item of order.items) {
+        if (row) row.units += item.quantity;
+        const key = item.productId || `title:${item.title}`;
+        const product = byProduct.get(key) || { id: item.productId, title: item.title, units: 0, earned: 0 };
+        product.units += item.quantity;
+        if (delivered) product.earned += Number(item.price || 0) * item.quantity;
+        byProduct.set(key, product);
+      }
+    }
+
+    const round = (value) => Math.round(value * 100) / 100;
+    const monthly = monthKeys.map((key) => {
+      const row = byMonth.get(key);
+      return { ...row, earned: round(row.earned), onTheWay: round(row.onTheWay) };
+    });
+    const bestSellers = [...byProduct.values()]
+      .sort((a, b) => b.units - a.units || b.earned - a.earned)
+      .slice(0, 5)
+      .map((product) => ({ ...product, earned: round(product.earned) }));
+    const thisMonth = monthly[monthly.length - 1];
+    const lastMonth = monthly[monthly.length - 2] || null;
+
+    res.json({
+      months,
+      monthly,
+      bestSellers,
+      totals: {
+        earned: round(earned),
+        onTheWay: round(onTheWay),
+        orders: orders.length,
+        units: monthly.reduce((sum, row) => sum + row.units, 0),
+        averageOrder: deliveredOrders ? Math.round(earned / deliveredOrders) : 0
+      },
+      thisMonth: { earned: thisMonth.earned, orders: thisMonth.orders },
+      lastMonth: lastMonth && { earned: lastMonth.earned, orders: lastMonth.orders }
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Could not load the sales report.' });
+  }
+};
+
 // All products belonging to the logged-in seller, including their view and enquiry counts
 exports.getMyProducts = async (req, res) => {
   try {
