@@ -105,7 +105,7 @@ function Summary({ groups, total, count }) {
 }
 
 export default function CheckoutPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const c = t.checkout;
   const hydrated = useHydrated();
   const session = useSession();
@@ -213,6 +213,7 @@ export default function CheckoutPage() {
         items: items.map((item) => ({ productId: item.id, quantity: item.quantity, expectedPrice: item.price })),
         delivery: { name: form.name, phone: form.phone, address: form.address, district: form.district },
         note: form.note,
+        lang, // order text messages (SMS) use this language
       });
       setPlaced(res.data);
       clearCart();
