@@ -15,6 +15,7 @@ import ReviewModal from './ReviewModal';
 import Reveal from './Reveal';
 import WhatsAppIcon from './WhatsAppIcon';
 import { addToCart, openCart } from '../lib/cart';
+import { flyToCart } from '../lib/flyToCart';
 
 const STATUS_LOOK = {
   PENDING: { icon: Clock, className: 'bg-turmeric/25 text-ink ring-turmeric/50' },
@@ -280,7 +281,7 @@ export function CustomerOrders({ onAuthError }) {
     setToCancel(null);
   };
 
-  const reorder = async (order) => {
+  const reorder = async (order, button) => {
     setReorderingId(order.id);
     setReorderMessage(null);
     try {
@@ -299,7 +300,9 @@ export function CustomerOrders({ onAuthError }) {
         setReorderMessage({ orderId: order.id, text: t.customerFeatures.reorderUnavailable });
         return;
       }
-      openCart();
+      // The first product's photo flies into the cart, then the cart opens
+      const firstPhoto = order.items.map((item) => available.get(item.productId)?.images?.[0]).find(Boolean);
+      flyToCart(button, firstPhoto, openCart);
       setReorderMessage({
         orderId: order.id,
         text: added === order.items.length ? t.customerFeatures.reorderDone : t.customerFeatures.reorderSomeUnavailable,
@@ -398,7 +401,7 @@ export function CustomerOrders({ onAuthError }) {
                     )}
                     <button
                       type="button"
-                      onClick={() => reorder(order)}
+                      onClick={(event) => reorder(order, event.currentTarget)}
                       disabled={reorderingId !== null}
                       className="inline-flex items-center gap-1.5 rounded-full bg-magenta px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-ink disabled:opacity-60"
                     >

@@ -22,7 +22,6 @@ import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import ReadabilityMenu from './ReadabilityMenu';
 import LanguageSelect from './LanguageSelect';
-import CartDrawer from './CartDrawer';
 
 export const EMBLEM_URL = 'https://upload.wikimedia.org/wikipedia/commons/5/5f/Emblem_of_Sri_Lanka.svg';
 
@@ -296,6 +295,7 @@ export default function SiteHeader() {
                 <button
                   type="button"
                   onClick={openCart}
+                  data-cart-target
                   aria-label={t.cart?.title || 'Shopping Cart'}
                   title={t.cart?.title || 'Shopping Cart'}
                   className="relative flex h-7.5 w-7.5 2xl:h-8 2xl:w-8 shrink-0 items-center justify-center rounded-full border border-ink/15 text-ink transition-all duration-200 hover:border-magenta hover:bg-magenta/5 hover:text-magenta dark:border-white/20 dark:text-slate-200 dark:hover:border-magenta dark:hover:bg-magenta/10"
@@ -393,7 +393,6 @@ export default function SiteHeader() {
       </header>
       {/* Invisible document flow spacer to preserve layout behind fixed header */}
       <div className="h-20 sm:h-[5.5rem] 2xl:h-24 w-full shrink-0 pointer-events-none" aria-hidden="true" />
-      <CartDrawer />
     </>
   );
 }

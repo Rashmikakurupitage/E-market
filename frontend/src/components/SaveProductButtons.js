@@ -9,6 +9,8 @@ import { dismissStockAlert, toggleStockAlert, toggleWishlist, useSaved } from '.
 
 const loginLink = (productId) => `/login?as=customer&next=${encodeURIComponent(`/store?product=${productId}`)}`;
 
+const SPARKS = [0, 45, 90, 135, 180, 225, 270, 315];
+
 // Round heart on a product: tap to save it to "Saved products". Only customers (and visitors) see it.
 export function HeartButton({ product, className = '' }) {
   const { t } = useLanguage();
@@ -16,12 +18,14 @@ export function HeartButton({ product, className = '' }) {
   const session = useSession();
   const saved = useSaved(session);
   const [busy, setBusy] = useState(false);
+  const [burst, setBurst] = useState(0); // goes up each time the product is saved, to replay the sparkle burst
   const role = session?.user?.role;
   if (!product?.id || !product.sellerId || (role && role !== 'CUSTOMER')) return null;
 
   const isSaved = saved.wishlist.has(product.id);
   const label = isSaved ? copy.unsaveAria : copy.saveAria;
-  const base = `flex h-11 w-11 items-center justify-center rounded-full bg-white/90 shadow-md ring-1 ring-ink/10 backdrop-blur-sm transition-transform active:scale-90 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-magenta dark:bg-ink/80 ${className}`;
+  const positioned = /\b(absolute|fixed|sticky)\b/.test(className) ? '' : 'relative';
+  const base = `${positioned} flex h-11 w-11 items-center justify-center rounded-full bg-white/90 shadow-md ring-1 ring-ink/10 backdrop-blur-sm transition-transform active:scale-90 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-magenta dark:bg-ink/80 ${className}`;
 
   if (!role) {
     return (
@@ -35,6 +39,8 @@ export function HeartButton({ product, className = '' }) {
     event.stopPropagation();
     if (busy) return;
     setBusy(true);
+    // Saving: a little burst of saffron sparkles around the heart (app/glass-motion.css)
+    if (!isSaved) setBurst((count) => count + 1);
     try {
       await toggleWishlist(product.id);
     } catch {
@@ -46,7 +52,14 @@ export function HeartButton({ product, className = '' }) {
 
   return (
     <button type="button" onClick={onClick} aria-pressed={isSaved} aria-label={label} title={label} className={base}>
-      <Heart className={`h-5 w-5 transition-colors ${isSaved ? 'fill-magenta text-magenta' : 'text-magenta'}`} />
+      <Heart key={burst} className={`h-5 w-5 transition-colors ${isSaved ? 'fill-magenta text-magenta' : 'text-magenta'} ${burst ? 'heart-pop' : ''}`} />
+      {burst > 0 && (
+        <span key={burst} className="heart-burst" aria-hidden="true">
+          {SPARKS.map((angle, index) => (
+            <i key={angle} style={{ '--a': `${angle}deg`, '--delay': `${(index % 2) * 40}ms` }} />
+          ))}
+        </span>
+      )}
     </button>
   );
 }

@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 
 // Counts up to `value` (from 0 the first time, then from the previous number).
 // Visitors who ask their device for less motion just see the number.
-export default function CountUp({ value, duration = 1000 }) {
+// `format` turns the number into text (for example formatPrice for "LKR 12,500").
+// Screen readers are given the final number only, not every step.
+export default function CountUp({ value, duration = 1000, format = null }) {
   const target = Number(value) || 0;
   const [shown, setShown] = useState(0);
   const shownRef = useRef(0);
@@ -27,5 +29,12 @@ export default function CountUp({ value, duration = 1000 }) {
     return () => cancelAnimationFrame(frame);
   }, [target, duration]);
 
-  return <span className="tabular-nums">{shown}</span>;
+  const show = (number) => (format ? format(number) : number);
+  if (!format) return <span className="tabular-nums">{shown}</span>;
+  return (
+    <span className="tabular-nums">
+      <span aria-hidden="true">{show(shown)}</span>
+      <span className="sr-only">{show(target)}</span>
+    </span>
+  );
 }
