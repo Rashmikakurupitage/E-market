@@ -6,6 +6,7 @@ import "./glass-theme.css";
 import "./motion.css";
 import "./premium.css";
 import "./readability.css";
+import "./palette.css";
 import { LanguageProvider } from "../src/lib/i18n";
 import SiteFrame from "../src/components/SiteFrame";
 import AppShell from "../src/components/AppShell";

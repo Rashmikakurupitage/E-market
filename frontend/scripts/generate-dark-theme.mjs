@@ -10,16 +10,20 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_DIRS = ['app', 'src'];
 
 // ---------- the colours of the dark theme ----------
-const SURFACE = [24, 21, 32]; // cards, menus, dialogs
-const PANEL = [33, 28, 42]; // panels inside cards (light "cream" in the light theme)
-const SAND = [43, 37, 53]; // chips, tracks, hovers (light "sand" in the light theme)
-const INK_SURFACE = '#3a3150'; // elements that are dark in the light theme (buttons, banners)
-const TEXT = [246, 242, 250];
+// The surface colours are CSS variables (--dk-*), set in app/palette.css, so each colour palette can tint dark mode.
+const SURFACE = 'var(--dk-surface)'; // cards, menus, dialogs
+const PANEL = 'var(--dk-panel)'; // panels inside cards (light "cream" in the light theme)
+const SAND = 'var(--dk-sand)'; // chips, tracks, hovers (light "sand" in the light theme)
+const INK_SURFACE = 'var(--dk-ink)'; // elements that are dark in the light theme (buttons, banners)
+const TEXT = 'var(--dk-text)';
 
-const rgba = ([r, g, b], a = 1) => (a >= 1 ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / ${Math.round(a * 100) / 100})`);
+const rgba = (c, a = 1) => {
+  const v = Array.isArray(c) ? c.join(' ') : c;
+  return a >= 1 ? `rgb(${v})` : `rgb(${v} / ${Math.round(a * 100) / 100})`;
+};
 
 const SLATE_TEXT = { 950: '#f8fafc', 900: '#f1f5f9', 800: '#e2e8f0', 700: '#cbd5e1', 600: '#b4bfd0', 500: '#94a3b8' };
-const SLATE_BG = { 50: '#1b1826', 100: '#221e2f', 200: '#2c2739', 300: '#3a3449', 800: '#2b2640', 900: '#241f35', 950: '#1c1829' };
+const SLATE_BG = Object.fromEntries([50, 100, 200, 300, 800, 900, 950].map((n) => [n, `var(--dk-slate-${n})`]));
 const SLATE_LINE = { 100: 0.08, 200: 0.12, 300: 0.18, 400: 0.25 };
 const TINT = { red: [239, 68, 68], amber: [245, 158, 11], rose: [244, 63, 94], brand: [200, 51, 111], blue: [59, 130, 246] };
 const TINT_TEXT = { red: '#fca5a5', amber: '#fcd34d', rose: '#fda4af', brand: 'var(--color-brand-100)', blue: '#93c5fd' };
@@ -159,12 +163,12 @@ const base = `
   color-scheme: dark;
 }
 [data-theme='dark'] body {
-  background: #0e0c12;
-  color: rgb(246 242 250);
+  background: var(--dk-bg);
+  color: rgb(var(--dk-text));
 }
 /* The page background: the same warm glows, but on a deep plum instead of cream */
 [data-theme='dark'] .bg-mesh {
-  background-color: #0e0c12;
+  background-color: var(--dk-bg);
   background-image:
     radial-gradient(at 8% 12%, rgb(var(--accent2-rgb) / 0.11) 0, transparent 42%),
     radial-gradient(at 92% 6%, rgb(var(--accent-rgb) / 0.16) 0, transparent 44%),
@@ -175,7 +179,7 @@ const base = `
   background-image: radial-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1.4px);
 }
 [data-theme='dark'] .glass {
-  background: rgb(24 21 32 / 0.76);
+  background: rgb(var(--dk-surface) / 0.76);
   border-color: rgb(255 255 255 / 0.1);
   box-shadow: 0 12px 40px -14px rgb(0 0 0 / 0.6);
 }
@@ -190,22 +194,22 @@ const base = `
 [data-theme='dark'] input:not([type='checkbox']):not([type='radio']):not([type='file']),
 [data-theme='dark'] select,
 [data-theme='dark'] textarea {
-  background-color: rgb(33 28 42);
-  color: rgb(246 242 250);
+  background-color: rgb(var(--dk-panel));
+  color: rgb(var(--dk-text));
   border-color: rgb(255 255 255 / 0.16);
 }
 [data-theme='dark'] input::placeholder,
 [data-theme='dark'] textarea::placeholder {
-  color: rgb(246 242 250 / 0.42);
+  color: rgb(var(--dk-text) / 0.42);
 }
 [data-theme='dark'] option {
-  background-color: #181520;
-  color: #f6f2fa;
+  background-color: rgb(var(--dk-surface));
+  color: rgb(var(--dk-text));
 }
 /* Browser auto-fill keeps the dark look */
 [data-theme='dark'] input:-webkit-autofill {
-  -webkit-text-fill-color: rgb(246 242 250);
-  box-shadow: 0 0 0 40px rgb(33 28 42) inset;
+  -webkit-text-fill-color: rgb(var(--dk-text));
+  box-shadow: 0 0 0 40px rgb(var(--dk-panel)) inset;
 }
 /* Pictures are a little softer so they do not glare */
 [data-theme='dark'] img:not([src$='.svg']):not([data-keep-bright]) {

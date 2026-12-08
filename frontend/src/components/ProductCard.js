@@ -98,7 +98,7 @@ export default function ProductCard({ product, onOpen, note = null }) {
                 {t.store.exampleBadge}
               </span>
             ) : product.seller?.status === 'APPROVED' ? (
-              <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-magenta px-3 py-1 text-[11px] font-semibold text-white shadow-md">
+              <span className="seller-badge absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-magenta px-3 py-1 text-[11px] font-semibold text-white shadow-md">
                 <BadgeCheck className="h-3.5 w-3.5" />
                 {t.verifiedSeller}
               </span>
