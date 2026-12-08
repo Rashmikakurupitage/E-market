@@ -19,6 +19,7 @@ import { profilePhotoUrl } from '../../src/lib/profilePhoto';
 import CustomerOverview from '../../src/components/CustomerOverview';
 import CustomerWishlist from '../../src/components/CustomerWishlist';
 import CustomerOrderAlerts from '../../src/components/CustomerOrderAlerts';
+import { BackInStockNotices } from '../../src/components/SaveProductButtons';
 
 const isAuthError = (err) => [401, 403].includes(err.response?.status);
 
@@ -160,6 +161,7 @@ export default function Account() {
         stickyClass="lg:top-28" 
         card={{ icon: ShoppingBag, title: t.store.title, text: c.browse, label: c.browse, href: '/store' }}
       >
+        <div className="mb-6 empty:hidden"><BackInStockNotices /></div>
         {section === 'overview' && <div className="space-y-6">
         {/* Welcome */}
         <Reveal as="section" animation="fade-down" className="hero-clip relative isolate flex flex-col gap-4 sm:gap-5 overflow-hidden rounded-[24px] sm:rounded-[32px] bg-ink p-4 sm:p-8 text-white shadow-xl sm:flex-row sm:items-center sm:justify-between">

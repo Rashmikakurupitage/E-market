@@ -6,6 +6,7 @@ import API from '../lib/api';
 import { fill, useLanguage } from '../lib/i18n';
 import { formatPrice, formatDate } from '../lib/catalog';
 import { BarChart, Card, Empty, ORDER_COLORS } from './AdminOverview';
+import SellerSalesReport from './SellerSalesReport';
 
 // Ring showing how complete the shop profile is
 function Ring({ percent }) {
@@ -93,6 +94,8 @@ export default function SellerInsights({ profile, productCount, onAddProduct, on
           </button>
         </div>
       )}
+
+      <SellerSalesReport onAuthError={onAuthError} reloadKey={reloadKey} />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card title={d.enquiries14} action={<span className="rounded-full bg-sand/70 px-3 py-1 text-xs font-semibold text-ink/70">{fill(o.inTotal, { count: totalEnquiries })}</span>}>

@@ -27,6 +27,7 @@ import { joinForSpeech } from '../../src/lib/speech';
 import ListenButton from '../../src/components/ListenButton';
 import NearMeBar from '../../src/components/NearMeBar';
 import { canonicalDistrict, districtDistance, districtName, loadHomeDistrict, saveHomeDistrict } from '../../src/lib/districts';
+import { HeartButton, StockAlertButton } from '../../src/components/SaveProductButtons';
 import ReviewModal from '../../src/components/ReviewModal';
 import { profilePhotoUrl } from '../../src/lib/profilePhoto';
 import { addRecentProduct } from '../../src/lib/recentProducts';
@@ -262,6 +263,7 @@ function QuickView({ product, onClose }) {
               {product.stock === 0 ? t.cart.outOfStock : fill(t.cart.stockLeft, { count: product.stock })}
             </p>
           )}
+          {!example && <StockAlertButton product={product} className="mt-3" />}
           <ListenButton
             className="mt-4"
             label={product.title}
@@ -310,6 +312,7 @@ function QuickView({ product, onClose }) {
 
           <div className="mt-auto pt-6">
             <div className="flex flex-col gap-2.5 sm:flex-row">
+              {!example && <HeartButton product={product} className="h-[50px] w-full shrink-0 bg-white sm:w-[50px]" />}
               <button
                 type="button"
                 onClick={shareProduct}
