@@ -5,6 +5,7 @@ const {
   getAllProducts,
   getMyProducts,
   getSellerOverview,
+  getSellerSalesReport,
   getProductImage,
   setDiscount,
   setStock,
@@ -36,6 +37,7 @@ router.post('/:id/reviews', authMiddleware, saveProductReview);
 // Seller dashboard routes
 router.get('/my-products', authMiddleware, getMyProducts);
 router.get('/seller-overview', authMiddleware, getSellerOverview);
+router.get('/seller-sales-report', authMiddleware, getSellerSalesReport);
 router.post('/', authMiddleware, createProduct);
 router.patch('/:id/discount', authMiddleware, setDiscount);
 router.patch('/:id/stock', authMiddleware, setStock);

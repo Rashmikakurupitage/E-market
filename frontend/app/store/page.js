@@ -27,6 +27,9 @@ import Portal from '../../src/components/Portal';
 import ProductReviews from '../../src/components/ProductReviews';
 import { joinForSpeech } from '../../src/lib/speech';
 import ListenButton from '../../src/components/ListenButton';
+import NearMeBar from '../../src/components/NearMeBar';
+import { canonicalDistrict, districtDistance, districtName, loadHomeDistrict, saveHomeDistrict } from '../../src/lib/districts';
+import { HeartButton, StockAlertButton } from '../../src/components/SaveProductButtons';
 import ReviewModal from '../../src/components/ReviewModal';
 import { profilePhotoUrl } from '../../src/lib/profilePhoto';
 import { addRecentProduct } from '../../src/lib/recentProducts';
@@ -49,6 +52,12 @@ const SORTS = {
   priceHigh: (a, b) => priceOf(b) - priceOf(a),
   name: (a, b) => String(a.title).localeCompare(String(b.title)),
 };
+// "Near me": same district first, then the closest districts, newest first within each
+const nearestFirst = (home) => (a, b) => {
+  const da = districtDistance(home, getSeller(a).district) ?? 9999;
+  const db = districtDistance(home, getSeller(b).district) ?? 9999;
+  return da - db || SORTS.newest(a, b);
+};
 // Products without a price go last when sorting by price
 function priceOf(product) {
   const value = Number(product.price);
@@ -59,6 +68,7 @@ function priceOf(product) {
 const isExample = (product) => !product.sellerId;
 
 function SellerLine({ product }) {
+  const { lang } = useLanguage();
   const seller = getSeller(product);
   const sellerPhoto = profilePhotoUrl(seller);
   return (
@@ -83,7 +93,7 @@ function SellerLine({ product }) {
         {seller.district && (
           <p className="flex items-center gap-1 text-xs text-ink/55">
             <MapPin className="h-3 w-3 text-red-500 shrink-0" />
-            {seller.district}
+            {districtName(seller.district, lang)}
           </p>
         )}
       </div>
@@ -98,7 +108,7 @@ function SellerLine({ product }) {
 
 // Full details in a pop-up: big picture, description, seller and contact actions
 function QuickView({ product, onClose }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const session = useSession();
   const s = t.store;
   const example = isExample(product);
@@ -255,13 +265,14 @@ function QuickView({ product, onClose }) {
               {product.stock === 0 ? t.cart.outOfStock : fill(t.cart.stockLeft, { count: product.stock })}
             </p>
           )}
+          {!example && <StockAlertButton product={product} className="mt-3" />}
           <ListenButton
             className="mt-4"
             label={product.title}
             text={() => {
               // "LKR 2,800" is read as "2800 rupees" in the chosen language (see cleanForSpeech)
               const price = formatPrice(product.discount?.salePrice ?? product.price) || t.priceOnRequest;
-              return joinForSpeech([product.title, price, product.description, seller.businessName && `${s.soldBy}: ${seller.businessName}`, seller.district]);
+              return joinForSpeech([product.title, price, product.description, seller.businessName && `${s.soldBy}: ${seller.businessName}`, districtName(seller.district, lang)]);
             }}
           />
           <p className="mt-4 text-sm leading-relaxed text-ink/70">{product.description}</p>
@@ -296,13 +307,14 @@ function QuickView({ product, onClose }) {
               type="seller"
               targetId={seller.id}
               title={seller.businessName}
-              subtitle={seller.district}
+              subtitle={districtName(seller.district, lang)}
               session={session}
             />
           )}
 
           <div className="mt-auto pt-6">
             <div className="flex flex-col gap-2.5 sm:flex-row">
+              {!example && <HeartButton product={product} className="h-[50px] w-full shrink-0 bg-white sm:w-[50px]" />}
               <button
                 type="button"
                 onClick={shareProduct}
@@ -377,7 +389,7 @@ function StoreCardSkeleton() {
 }
 
 export default function StorePage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const s = t.store;
   const session = useSession();
   const hydrated = useHydrated();
@@ -391,6 +403,7 @@ export default function StorePage() {
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [sort, setSort] = useState('newest');
+  const [homeDistrict, setHomeDistrict] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState(null);
   // Let visitors inspect products; registration is requested only when they want to contact a seller.
@@ -436,8 +449,21 @@ export default function StorePage() {
     if (cat) setCategory(cat);
     if (dist) setDistrict(dist);
     if (q) setQuery(q);
+    // "Near me": the district this phone chose before
+    const home = loadHomeDistrict();
+    if (home) {
+      setHomeDistrict(home);
+      setSort('nearest');
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
+
+  const changeHomeDistrict = (value) => {
+    setHomeDistrict(value);
+    saveHomeDistrict(value);
+    setSort(value ? 'nearest' : 'newest');
+    if (district !== 'all') setDistrict(value || 'all');
+  };
 
   // A link like /store?product=<id> (from the home page or direct link) opens that product straight away
   useEffect(() => {
@@ -485,14 +511,14 @@ export default function StorePage() {
     const entries = [];
     if (query.trim()) entries.push({ key: 'query', label: `Search: “${query.trim()}”`, onRemove: () => setQuery('') });
     if (category !== 'all') entries.push({ key: 'category', label: `Category: ${t.categories[category] || category}`, onRemove: () => setCategory('all') });
-    if (district !== 'all') entries.push({ key: 'district', label: `District: ${district}`, onRemove: () => setDistrict('all') });
+    if (district !== 'all') entries.push({ key: 'district', label: `${s.district}: ${districtName(district, lang)}`, onRemove: () => setDistrict('all') });
     if (minPrice || maxPrice) {
       const priceLabel = [minPrice ? `LKR ${minPrice}` : 'Any', maxPrice ? `to LKR ${maxPrice}` : 'and up']
         .join(' ');
       entries.push({ key: 'price', label: `Price: ${priceLabel}`, onRemove: () => { setMinPrice(''); setMaxPrice(''); } });
     }
     return entries;
-  }, [category, district, maxPrice, minPrice, query, t.categories]);
+  }, [category, district, lang, maxPrice, minPrice, query, s.district, t.categories]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -502,17 +528,29 @@ export default function StorePage() {
       .filter((product) => {
         const seller = getSeller(product);
         if (category !== 'all' && product.category !== category) return false;
-        if (district !== 'all' && seller.district !== district) return false;
+        if (district !== 'all' && (canonicalDistrict(seller.district) || seller.district) !== district) return false;
         const price = Number(product.price);
         const hasPrice = product.price !== null && product.price !== undefined && !Number.isNaN(price);
         if (min !== null && (!hasPrice || price < min)) return false;
         if (max !== null && (!hasPrice || price > max)) return false;
         if (!q) return true;
         // Every word must match; Sinhala and Tamil words also match their English meaning (see searchWords.js)
-        return matchesSearch([product.title, product.description, product.category, t.categories?.[product.category], seller.businessName, seller.district, ...(Array.isArray(product.tags) ? product.tags : [])], q);
+        return matchesSearch([product.title, product.description, product.category, t.categories?.[product.category], seller.businessName, seller.district, districtName(seller.district, lang), ...(Array.isArray(product.tags) ? product.tags : [])], q);
       })
-      .sort(SORTS[sort]);
-  }, [products, query, category, district, minPrice, maxPrice, sort, t.categories]);
+      .sort(sort === 'nearest' && homeDistrict ? nearestFirst(homeDistrict) : SORTS[sort] || SORTS.newest);
+  }, [products, query, category, district, minPrice, maxPrice, sort, homeDistrict, lang, t.categories]);
+
+  const localCount = useMemo(
+    () => (homeDistrict ? products.filter((product) => canonicalDistrict(getSeller(product).district) === homeDistrict).length : 0),
+    [products, homeDistrict]
+  );
+  // "In your district" / "About 40 km away" on each card while sorting by nearest
+  const distanceNote = (product) => {
+    if (sort !== 'nearest' || !homeDistrict) return null;
+    const km = districtDistance(homeDistrict, getSeller(product).district);
+    if (km === null) return null;
+    return km === 0 ? t.nearMe.sameDistrict : fill(t.nearMe.kmAway, { km });
+  };
 
 
   const filtersUsed = query || category !== 'all' || district !== 'all' || minPrice || maxPrice;
@@ -645,7 +683,7 @@ export default function StorePage() {
                 <select id="store-district" value={district} onChange={(e) => setDistrict(e.target.value)} className={inputClass(false)}>
                   <option value="all">{s.allDistricts}</option>
                   {districts.map((d) => (
-                    <option key={d} value={d}>{d}</option>
+                    <option key={d} value={d}>{districtName(d, lang)}</option>
                   ))}
                 </select>
               </div>
@@ -661,6 +699,7 @@ export default function StorePage() {
               <div>
                 <label htmlFor="store-sort" className="mb-1.5 block text-sm font-semibold text-ink">{s.sort}</label>
                 <select id="store-sort" value={sort} onChange={(e) => setSort(e.target.value)} className={inputClass(false)}>
+                  {homeDistrict && <option value="nearest">{t.nearMe.sortNearest}</option>}
                   <option value="newest">{s.sortNewest}</option>
                   <option value="priceLow">{s.sortPriceLow}</option>
                   <option value="priceHigh">{s.sortPriceHigh}</option>
@@ -739,6 +778,16 @@ export default function StorePage() {
               </p>
             )}
 
+            {status !== 'loading' && (
+              <NearMeBar
+                homeDistrict={homeDistrict}
+                onChange={changeHomeDistrict}
+                localCount={localCount}
+                onlyMine={Boolean(homeDistrict) && district === homeDistrict}
+                onToggleOnlyMine={() => setDistrict(district === homeDistrict ? 'all' : homeDistrict)}
+              />
+            )}
+
             {status === 'loading' ? (
               <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-3">
                 {Array.from({ length: 6 }, (_, i) => <StoreCardSkeleton key={i} />)}
@@ -747,7 +796,7 @@ export default function StorePage() {
               <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-3">
                 {visible.map((product, index) => (
                   <Reveal key={product.id} delay={(index % 3) * 80} className="grid min-w-0 grid-cols-1">
-                    <ProductCard product={product} onOpen={() => openProduct(product)} />
+                    <ProductCard product={product} onOpen={() => openProduct(product)} note={distanceNote(product)} />
                   </Reveal>
                 ))}
               </div>
