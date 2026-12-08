@@ -206,6 +206,24 @@ async function sendLoginCode({ to, businessName, code, minutes, purpose = 'login
   return { emailed: true };
 }
 
+// A plain notice email (for example "back in stock"). Never throws: a notice is a bonus, not a must.
+async function sendNotice({ to, subject, text, html }) {
+  if (!to) return { emailed: false };
+  const message = { from: process.env.MAIL_FROM || process.env.SMTP_USER, to, subject, text, html };
+  try {
+    if (getEmailProvider() === 'dev' || !isProviderConfigured()) {
+      if (process.env.NODE_ENV !== 'production') console.info(`[DEV EMAIL] ${subject} -> ${to}`);
+      return { emailed: false };
+    }
+    if (getEmailProvider() === 'resend') await resendRequest('/emails', { method: 'POST', body: JSON.stringify(message) });
+    else await getTransporter().sendMail(message);
+    return { emailed: true };
+  } catch (error) {
+    console.warn(`NOTICE_EMAIL_FAILED: ${explainMailError(error)}`);
+    return { emailed: false };
+  }
+}
+
 async function verifyConnection() {
   if (!isProviderConfigured()) {
     throw new Error(`Email provider "${getEmailProvider()}" is not configured.`);
@@ -227,4 +245,4 @@ async function verifyConnection() {
   await transport.verify();
 }
 
-module.exports = { getEmailProvider, isEmailConfigured, sendLoginCode, verifyConnection, explainMailError };
+module.exports = { getEmailProvider, isEmailConfigured, sendLoginCode, sendNotice, verifyConnection, explainMailError, escapeHtml };

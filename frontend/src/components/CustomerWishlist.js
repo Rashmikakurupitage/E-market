@@ -7,6 +7,8 @@ import API from '../lib/api';
 import { effectivePrice, formatPrice } from '../lib/catalog';
 import { useLanguage } from '../lib/i18n';
 import { addToCart, openCart } from '../lib/cart';
+import { forgetWishlistItem } from '../lib/saved';
+import { StockAlertButton } from './SaveProductButtons';
 
 export default function CustomerWishlist({ onAuthError }) {
   const { t } = useLanguage();
@@ -50,6 +52,7 @@ export default function CustomerWishlist({ onAuthError }) {
     try {
       await API.delete(`/customer/wishlist/${encodeURIComponent(productId)}`);
       setProducts((current) => current.filter((product) => product.id !== productId));
+      forgetWishlistItem(productId);
     } catch (requestError) {
       if ([401, 403].includes(requestError.response?.status)) onAuthError?.();
       setError(copy.wishlistError);
@@ -102,7 +105,7 @@ export default function CustomerWishlist({ onAuthError }) {
                   </Link>
                   <button
                     type="button"
-                    disabled={product.price == null}
+                    disabled={product.price == null || product.stock === 0}
                     onClick={() => { addToCart(product); openCart(); }}
                     aria-label={t.store.addToCart}
                     title={t.store.addToCart}
@@ -111,6 +114,7 @@ export default function CustomerWishlist({ onAuthError }) {
                     <ShoppingCart className="h-3.5 w-3.5" />{t.store.addToCart}
                   </button>
                 </div>
+                {product.stock === 0 && <StockAlertButton product={product} compact className="mt-2" />}
               </div>
               <button
                 type="button"
