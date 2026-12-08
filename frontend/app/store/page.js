@@ -531,8 +531,8 @@ export default function StorePage() {
     if (!id) return;
     const found = products.find((item) => String(item.id) === id);
     if (!found) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     addRecentProduct(found.id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelected(found);
   }, [hydrated, status, products, session]);
 

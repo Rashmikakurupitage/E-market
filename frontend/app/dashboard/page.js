@@ -125,6 +125,7 @@ export default function DashboardPage() {
   const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
   const [user, setUser] = useState(null);
   const [products, setProducts] = useState([]);
+  const [openOrders, setOpenOrders] = useState(null); // orders still to confirm, pack or deliver
   const [reloadKey, setReloadKey] = useState(0);
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [productToRemove, setProductToRemove] = useState(null);
@@ -174,6 +175,13 @@ export default function DashboardPage() {
         setUser(data.user);
         setProducts(data.products);
         setStatus('ready');
+        API.get('/orders/seller')
+          .then(({ data: orders }) => {
+            if (!ignore && Array.isArray(orders)) {
+              setOpenOrders(orders.filter((order) => ['PENDING', 'CONFIRMED', 'SHIPPED'].includes(order.status)).length);
+            }
+          })
+          .catch(() => {});
       })
       .catch((err) => {
         if (ignore) return;
@@ -490,9 +498,8 @@ export default function DashboardPage() {
                 icon={Package}
                 label={d.statProducts}
                 value={products.length}
-                sub={`${discountedCount} on active promotion`}
+                sub={lang === 'si' ? `වට්ටම් සහිත ${discountedCount}` : lang === 'ta' ? `${discountedCount} தள்ளுபடியில்` : `${discountedCount} on active promotion`}
                 tone="green"
-                trend="Active Catalog"
                 onClick={() => setSection('products')}
               />
               <StatCard
@@ -501,7 +508,6 @@ export default function DashboardPage() {
                 value={totalClicks}
                 sub={d.statClicksSub}
                 tone="dark"
-                trend="Direct Leads"
                 delay={100}
               />
               <StatCard
@@ -510,16 +516,14 @@ export default function DashboardPage() {
                 value={weekClicks}
                 sub={d.statWeekSub}
                 tone="gold"
-                trend="+High Interest"
                 delay={200}
               />
               <StatCard
                 icon={ClipboardList}
                 label={t.orders?.sellerTitle || 'Orders'}
-                value={0}
-                sub="Live store pipeline"
+                value={openOrders ?? 0}
+                sub={(lang === 'si' ? 'නොයැවූ ඇණවුම්' : lang === 'ta' ? 'நிலுவையில் உள்ள ஆர்டர்கள்' : 'Orders still to send')}
                 tone="magenta"
-                trend="Store Orders"
                 delay={300}
                 onClick={() => setSection('orders')}
               />
@@ -547,7 +551,7 @@ export default function DashboardPage() {
                       ? (lang === 'si' ? 'ගිණුම ප්‍රතික්ෂේප කර ඇති බැවින් නිෂ්පාදන එක් කළ නොහැක' : lang === 'ta' ? 'கணக்கு நிராகரிக்கப்பட்டதால் தயாரிப்புகளைச் சேர்க்க முடியாது' : 'Account rejected: cannot add products')
                       : sellerStatus === 'PENDING'
                       ? (lang === 'si' ? 'අනුමැතිය ලැබෙන තෙක් රැඳී සිටින්න' : lang === 'ta' ? 'ஒப்புதலுக்காக காத்திருக்கவும்' : 'Pending approval to list products')
-                      : 'List a new handcrafted product with photos'}
+                      : (lang === 'si' ? 'ඡායාරූප සමඟ නව නිෂ්පාදනයක් එක් කරන්න' : lang === 'ta' ? 'புகைப்படங்களுடன் புதிய தயாரிப்பைச் சேர்க்கவும்' : 'List a new handcrafted product with photos')}
                   </p>
                 </div>
               </button>
@@ -565,7 +569,7 @@ export default function DashboardPage() {
                     {t.discount?.set || 'Promote & Discount'}
                   </h4>
                   <p className="mt-0.5 text-[11px] text-ink/60 dark:text-slate-400">
-                    Set percentage sales to attract more shoppers
+                    {(lang === 'si' ? 'ගැනුම්කරුවන් ආකර්ෂණයට ප්\u200dරතිශත වට්ටමක් දෙන්න' : lang === 'ta' ? 'அதிக வாங்குபவர்களை ஈர்க்க சதவீத தள்ளுபடி வழங்கவும்' : 'Set percentage sales to attract more shoppers')}
                   </p>
                 </div>
               </button>
@@ -583,7 +587,7 @@ export default function DashboardPage() {
                     {t.orders?.sellerTitle || 'Manage Orders'}
                   </h4>
                   <p className="mt-0.5 text-[11px] text-ink/60 dark:text-slate-400">
-                    Track delivery stages & confirm orders
+                    {(lang === 'si' ? 'ඇණවුම් තහවුරු කර බෙදාහැරීම බලාගන්න' : lang === 'ta' ? 'ஆர்டர்களை உறுதிசெய்து விநியோகத்தைக் கண்காணிக்கவும்' : 'Track delivery stages & confirm orders')}
                   </p>
                 </div>
               </button>
@@ -601,7 +605,7 @@ export default function DashboardPage() {
                     {t.contactEdit?.title || 'Store Profile'}
                   </h4>
                   <p className="mt-0.5 text-[11px] text-ink/60 dark:text-slate-400">
-                    Keep WhatsApp contact & profile updated
+                    {(lang === 'si' ? 'WhatsApp අංකය සහ තොරතුරු යාවත්කාලීනව තබන්න' : lang === 'ta' ? 'WhatsApp எண் மற்றும் விவரங்களைப் புதுப்பிக்கவும்' : 'Keep WhatsApp contact & profile updated')}
                   </p>
                 </div>
               </button>
@@ -625,7 +629,7 @@ export default function DashboardPage() {
                       {d.myProducts}
                     </h3>
                     <p className="text-xs text-ink/50 dark:text-slate-400">
-                      Recently updated handcrafted products in your inventory
+                      {(lang === 'si' ? 'ඔබ මෑතකදී යාවත්කාලීන කළ නිෂ්පාදන' : lang === 'ta' ? 'நீங்கள் சமீபத்தில் புதுப்பித்த தயாரிப்புகள்' : 'Recently updated handcrafted products in your inventory')}
                     </p>
                   </div>
                   <button

@@ -304,24 +304,20 @@ exports.register = async (req, res) => {
       return res.status(503).json({ code: 'SMTP_NOT_CONFIGURED', message: 'Email delivery is not configured on the server.' });
     }
 
-    // A sign-up that was never verified (abandoned, or a mistyped email) must not block the same email, phone or NIC.
-    // Very old unverified accounts are cleared out as well.
-    await prisma.user.deleteMany({ where: { email: { not: null }, emailVerifiedAt: null, role: { in: SELF_SERVICE_ROLES }, createdAt: { lt: new Date(Date.now() - 48 * 60 * 60 * 1000) } } });
-    const existingUsers = await prisma.user.findMany({
+    // Email checking is optional and every new account is logged in and usable straight away, so an account
+    // with an unchecked email is a real account (it may already have orders or a shop). It must never be
+    // deleted here: a phone number or email that is already used simply can't be used again.
+    const existingUser = await prisma.user.findFirst({
       where: {
         OR: [
           ...(phoneLookupValues(phone).length ? [{ phoneHash: personalData.phoneLookup(phone) }] : []),
           ...(email ? [{ emailHash: personalData.emailLookup(email) }] : [])
         ]
       },
-      select: { id: true, email: true, emailVerifiedAt: true }
+      select: { id: true }
     });
-    const activeExistingUsers = existingUsers.filter((existing) => existing.emailVerifiedAt || !existing.email);
-    if (activeExistingUsers.length > 0) {
+    if (existingUser) {
       return res.status(400).json({ message: 'Email හෝ Phone අංකය දැනටමත් ලියාපදිංචි වී ඇත.' });
-    }
-    if (existingUsers.length > 0) {
-      await prisma.user.deleteMany({ where: { id: { in: existingUsers.map((existing) => existing.id) } } });
     }
 
     const nicData = role === 'SELLER' ? nicVault.protect(nicNumberInput) : null;
