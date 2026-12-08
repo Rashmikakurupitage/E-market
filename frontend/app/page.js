@@ -13,6 +13,8 @@ import { useLanguage, fill } from '../src/lib/i18n';
 import { CATEGORIES, SAMPLE_PRODUCTS, getSeller, withSampleProducts } from '../src/lib/catalog';
 import ProductCard from '../src/components/ProductCard';
 import SearchAutocomplete from '../src/components/SearchAutocomplete';
+import VoiceSearchButton from '../src/components/VoiceSearchButton';
+import { matchesSearch } from '../src/lib/searchWords';
 import HomeImpact from '../src/components/HomeImpact';
 import HeroCategoryVideo from '../src/components/HeroCategoryVideo';
 import WhatsAppIcon from '../src/components/WhatsAppIcon';
@@ -297,9 +299,8 @@ export default function Home() {
       }
       if (!query) return true;
       const seller = getSeller(product);
-      return [product.title, product.description, product.category, seller.businessName, seller.district, ...(Array.isArray(product.tags) ? product.tags : [])].some(
-        (value) => value?.toLowerCase().includes(query)
-      );
+      // Every word must match; Sinhala and Tamil words also match their English meaning (see searchWords.js)
+      return matchesSearch([product.title, product.description, product.category, t.categories?.[product.category], seller.businessName, seller.district, ...(Array.isArray(product.tags) ? product.tags : [])], query);
     });
 
     if (sortBy === 'rating') {
@@ -312,7 +313,7 @@ export default function Home() {
       list = [...list].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     }
     return list;
-  }, [products, category, onlyDeals, selectedDistrict, query, sortBy]);
+  }, [products, category, onlyDeals, selectedDistrict, query, sortBy, t.categories]);
 
   // Products with active discounts for Flash Deals section
   const dealsProducts = useMemo(() => {
@@ -426,6 +427,14 @@ export default function Home() {
                 ariaLabel={t.searchPlaceholder}
                 clearLabel={t.clearSearch}
                 className="w-full min-w-0 bg-transparent py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+              />
+              <VoiceSearchButton
+                onResult={(said) => {
+                  setSearch(said);
+                  setCategory('all');
+                  setOnlyDeals(false);
+                  scrollToProducts();
+                }}
               />
             </div>
 
