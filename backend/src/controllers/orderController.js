@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { Prisma } = require('@prisma/client');
 const prisma = require('../config/db');
+const { releaseStockAlerts } = require('../utils/stockAlerts');
 const { discountOf } = require('../utils/discount');
 
 // Errors carry a `code` so the website can show the message in Sinhala, Tamil or English.
@@ -243,6 +244,7 @@ exports.cancelMyOrder = async (req, res) => {
     });
     if (!updated) return res.status(409).json({ code: 'TOO_LATE', message: 'This order can no longer be cancelled.' });
     res.json(updated);
+    releaseStockAlerts(updated.items?.map((item) => item.productId));
   } catch (error) {
     console.error('CANCEL_ORDER_ERROR:', error);
     res.status(500).json({ message: 'Server error.' });
@@ -303,6 +305,7 @@ exports.updateOrderStatus = async (req, res) => {
     });
     if (!updated) return res.status(409).json({ code: 'BAD_STATUS', message: 'This order has already changed. Refresh and try again.' });
     res.json(updated);
+    if (status === 'CANCELLED') releaseStockAlerts(updated.items?.map((item) => item.productId));
   } catch (error) {
     console.error('UPDATE_ORDER_ERROR:', error);
     res.status(500).json({ message: 'Server error.' });

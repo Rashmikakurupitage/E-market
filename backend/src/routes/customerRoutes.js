@@ -8,6 +8,9 @@ const {
   removeWishlistItem,
   syncCart,
   saveCart,
+  getStockAlerts,
+  addStockAlert,
+  removeStockAlert,
 } = require('../controllers/customerController');
 
 const router = express.Router();
@@ -17,6 +20,9 @@ router.put('/delivery-details', saveDeliveryDetails);
 router.get('/wishlist', getWishlist);
 router.put('/wishlist/:productId', addWishlistItem);
 router.delete('/wishlist/:productId', removeWishlistItem);
+router.get('/stock-alerts', getStockAlerts);
+router.put('/stock-alerts/:productId', addStockAlert);
+router.delete('/stock-alerts/:productId', removeStockAlert);
 router.post('/cart/sync', syncCart);
 router.put('/cart', saveCart);
 
