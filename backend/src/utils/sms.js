@@ -1,12 +1,16 @@
 // Text messages (SMS) to customers' and sellers' phones: order updates.
 // Choose the company in backend/.env:
 //   SMS_PROVIDER=notifylk   NOTIFYLK_USER_ID=...  NOTIFYLK_API_KEY=...  NOTIFYLK_SENDER_ID=...   (https://notify.lk)
-//   SMS_PROVIDER=dev        messages are only printed in the server log (for testing, never in production)
-//   SMS_PROVIDER=off        (or empty) no messages at all
+//   SMS_PROVIDER=log        (the default, also when empty) no SMS is sent; each message is printed in the server log,
+//                           so you can see what customers would get until an SMS company is chosen
+//   SMS_PROVIDER=off        no messages and nothing logged
 // Sending never stops an order from going through: a failed SMS is logged and skipped.
 // Phone numbers are never written to the log.
 
-const getProvider = () => String(process.env.SMS_PROVIDER || 'off').trim().toLowerCase();
+const getProvider = () => {
+  const value = String(process.env.SMS_PROVIDER || 'log').trim().toLowerCase();
+  return value === 'dev' ? 'log' : value; // "dev" is the old name for "log"
+};
 
 // 0771234567 / +94771234567 / 94771234567 -> 94771234567 (Sri Lankan mobiles only)
 function toInternational(phone) {
@@ -30,22 +34,21 @@ async function sendWithNotifyLk(to, message) {
 
 const PROVIDERS = { notifylk: sendWithNotifyLk };
 
-const isSmsEnabled = () => getProvider() === 'dev' ? process.env.NODE_ENV !== 'production' : Boolean(PROVIDERS[getProvider()]);
+const isSmsEnabled = () => getProvider() === 'log' || Boolean(PROVIDERS[getProvider()]);
 
 // Returns true when the message was handed to the SMS company
 async function sendSms(phone, message) {
   const provider = getProvider();
   const to = toInternational(phone);
-  if (!to || !message || provider === 'off' || provider === '') return false;
+  if (!to || !message || provider === 'off') return false;
   try {
-    if (provider === 'dev') {
-      if (process.env.NODE_ENV === 'production') return false;
-      console.info(`[DEV SMS] to ${masked(to)}: ${message}`);
+    if (provider === 'log') {
+      console.info(`[SMS not sent: no SMS company set up yet] to ${masked(to)}: ${message}`);
       return false;
     }
     const send = PROVIDERS[provider];
     if (!send) {
-      console.warn(`SMS_PROVIDER "${provider}" is not supported. Use notifylk, dev or off.`);
+      console.warn(`SMS_PROVIDER "${provider}" is not supported. Use notifylk, log or off.`);
       return false;
     }
     await send(to, message.slice(0, 600));
