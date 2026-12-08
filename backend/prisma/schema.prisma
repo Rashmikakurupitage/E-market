@@ -372,6 +372,8 @@ model Order {
   trackingUrl         String?
   estimatedDeliveryAt DateTime?
   note                String?
+  // Language for SMS order updates (si, ta or en): the site language the customer used when ordering
+  language            String          @default("si")
   items               OrderItem[]
   complaints          Complaint[]
   createdAt           DateTime        @default(now())
