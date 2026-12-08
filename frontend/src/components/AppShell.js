@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Download, House, LifeBuoy, Store, UserRound, X } from 'lucide-react';
+import { Download, House, LifeBuoy, Store, UserRound, Wifi, WifiOff, X } from 'lucide-react';
 import { useLanguage } from '../lib/i18n';
 import { homePathFor, useSession } from '../lib/auth';
 
@@ -97,6 +97,45 @@ function InstallBanner() {
   );
 }
 
+// A small strip at the top when the phone loses its connection, and a short "Back online" when it returns
+function OfflineStrip() {
+  const { t } = useLanguage();
+  const [state, setState] = useState('online'); // online | offline | back
+
+  useEffect(() => {
+    let timer;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (navigator.onLine === false) setState('offline');
+    const goOffline = () => {
+      window.clearTimeout(timer);
+      setState('offline');
+    };
+    const goOnline = () => {
+      setState((current) => (current === 'offline' ? 'back' : 'online'));
+      timer = window.setTimeout(() => setState('online'), 3000);
+    };
+    window.addEventListener('offline', goOffline);
+    window.addEventListener('online', goOnline);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('offline', goOffline);
+      window.removeEventListener('online', goOnline);
+    };
+  }, []);
+
+  if (state === 'online') return null;
+  const offline = state === 'offline';
+  return (
+    <div
+      role="status"
+      className={`fixed inset-x-0 top-0 z-[70] flex items-center justify-center gap-2 px-4 py-2 text-center text-sm font-bold text-white shadow-md ${offline ? 'bg-slate-800' : 'bg-emerald-700'}`}
+    >
+      {offline ? <WifiOff className="h-4 w-4 shrink-0" /> : <Wifi className="h-4 w-4 shrink-0" />}
+      {offline ? t.offline.banner : t.offline.back}
+    </div>
+  );
+}
+
 // App-style bottom tabs on phones (Home, Store, Help, Account/Login). Hidden on larger screens and in the admin portal.
 function BottomTabs() {
   const { t } = useLanguage();
@@ -133,6 +172,7 @@ export default function AppShell() {
   return (
     <>
       <ServiceWorker />
+      <OfflineStrip />
       <BottomTabs />
       <InstallBanner />
     </>

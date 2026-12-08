@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   BadgeCheck, BookOpen, Info, LayoutDashboard, MapPin, Package, PackageSearch, PackagePlus,
-  Palette, Search, Layers, SlidersHorizontal, CookingPot, Flower2, Sparkles, Wheat, Star, Store, Tag, X, ArrowRight, Share2,
+  Palette, Search, Layers, SlidersHorizontal, CookingPot, Flower2, Sparkles, Wheat, Star, Store, Tag, X, ArrowRight, Share2, WifiOff,
 } from 'lucide-react';
 import API from '../../src/lib/api';
 import { useLanguage, fill } from '../../src/lib/i18n';
 import { useSession, useHydrated } from '../../src/lib/auth';
-import { CATEGORIES, SAMPLE_PRODUCTS, formatPrice, getSeller, initials, messengerLink, whatsappOrderLink, withSampleProducts } from '../../src/lib/catalog';
+import { CATEGORIES, SAMPLE_PRODUCTS, formatDate, formatPrice, getSeller, initials, messengerLink, whatsappOrderLink, withSampleProducts } from '../../src/lib/catalog';
 import ProductCard, { trackContactClick } from '../../src/components/ProductCard';
 import SearchAutocomplete from '../../src/components/SearchAutocomplete';
 import PriceTag from '../../src/components/DiscountBadge';
@@ -28,6 +28,7 @@ import ListenButton from '../../src/components/ListenButton';
 import ReviewModal from '../../src/components/ReviewModal';
 import { profilePhotoUrl } from '../../src/lib/profilePhoto';
 import { addRecentProduct } from '../../src/lib/recentProducts';
+import { loadCatalog, saveCatalog } from '../../src/lib/offlineCatalog';
 
 const FLAG_URL = 'https://upload.wikimedia.org/wikipedia/commons/1/11/Flag_of_Sri_Lanka.svg';
 
@@ -375,7 +376,7 @@ function StoreCardSkeleton() {
 }
 
 export default function StorePage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const s = t.store;
   const session = useSession();
   const hydrated = useHydrated();
@@ -383,6 +384,7 @@ export default function StorePage() {
 
   const [products, setProducts] = useState([]);
   const [status, setStatus] = useState('loading'); // loading | ready | examples
+  const [savedCopyAt, setSavedCopyAt] = useState(null); // set when showing the phone's saved copy (offline)
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [district, setDistrict] = useState('all');
@@ -404,7 +406,15 @@ export default function StorePage() {
 
   useEffect(() => {
     let ignore = false;
-    API.get('/products', { timeout: 8000 })
+    // Weak signal: show the copy saved on this phone straight away, then swap in the fresh list
+    const saved = loadCatalog();
+    if (saved) {
+      /* eslint-disable react-hooks/set-state-in-effect */
+      setProducts(withSampleProducts(saved.products));
+      setStatus('ready');
+      /* eslint-enable react-hooks/set-state-in-effect */
+    }
+    API.get('/products', { timeout: 15000 })
       .then((res) => {
         const fetched = res.data?.products || res.data;
         if (ignore) return;
@@ -412,9 +422,16 @@ export default function StorePage() {
         const list = withSampleProducts(fetched);
         setProducts(list);
         setStatus(hasLiveProducts ? 'ready' : 'examples');
+        setSavedCopyAt(null);
+        if (hasLiveProducts) saveCatalog(fetched);
       })
       .catch(() => {
         if (ignore) return;
+        if (saved) {
+          // No connection: keep showing the saved copy and say how old it is
+          setSavedCopyAt(saved.savedAt);
+          return;
+        }
         setProducts(SAMPLE_PRODUCTS);
         setStatus('examples');
       });
@@ -723,6 +740,13 @@ export default function StorePage() {
                   </button>
                 ))}
               </div>
+            )}
+
+            {savedCopyAt && (
+              <p role="status" className="mt-4 flex items-start gap-2.5 rounded-[20px] bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-900 ring-1 ring-sky-200">
+                <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
+                {fill(t.offline.savedCopy, { date: formatDate(savedCopyAt, lang) })}
+              </p>
             )}
 
             {status === 'examples' && (

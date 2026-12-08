@@ -1134,6 +1134,11 @@ export const translations = {
       viewStoreCta: 'සම්පූර්ණ වෙළඳසැලට ගොස් දිස්ත්‍රික්ක අනුව සොයන්න',
       featuredPicks: 'තෝරාගත් විශේෂ කාන්තා නිර්මාණ',
     },
+    offline: {
+      savedCopy: 'ඔබ අන්තර්ජාලයට සම්බන්ධ නැත. මේ {date} දින ඔබේ දුරකථනයේ සුරැකි නිෂ්පාදනයි. මිල සහ තොග වෙනස් වී තිබිය හැක.',
+      banner: 'අන්තර්ජාලය නැත. සුරැකි පිටපත පෙන්වයි.',
+      back: 'නැවත අන්තර්ජාලයට සම්බන්ධයි',
+    },
     customerFeatures: {
       wishlistTitle: 'සුරැකි නිෂ්පාදන',
       wishlistHint: 'පසුව නැවත බැලීමට නිෂ්පාදන සුරකින්න.',
@@ -3295,6 +3300,11 @@ export const translations = {
       viewStoreCta: 'Visit Full Store & Filter by District',
       featuredPicks: 'Curated Artisan Creations',
     },
+    offline: {
+      savedCopy: 'You are offline. These are the products saved on your phone on {date}. Prices and stock may have changed.',
+      banner: 'No internet. Showing the saved copy.',
+      back: 'Back online',
+    },
     customerFeatures: {
       wishlistTitle: 'Saved products',
       wishlistHint: 'Save products to find them again later.',
@@ -5454,6 +5464,11 @@ export const translations = {
       ],
       viewStoreCta: 'முழுக் கடையையும் பார்வையிட்டு மாவட்டம் வாரியாகத் தேடுங்கள்',
       featuredPicks: 'சிறப்பு கைவினைத் தயாரிப்புகள்',
+    },
+    offline: {
+      savedCopy: 'நீங்கள் இணைப்பில் இல்லை. இவை {date} அன்று உங்கள் தொலைபேசியில் சேமிக்கப்பட்ட பொருட்கள். விலையும் கையிருப்பும் மாறியிருக்கலாம்.',
+      banner: 'இணையம் இல்லை. சேமித்த நகல் காட்டப்படுகிறது.',
+      back: 'மீண்டும் இணைப்பில்',
     },
     customerFeatures: {
       wishlistTitle: 'சேமித்த தயாரிப்புகள்',
