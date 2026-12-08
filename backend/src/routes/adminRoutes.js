@@ -22,9 +22,12 @@ const {
   listProducts,
   setProductPublished,
   deleteProduct,
-  listAuditLog
+  listAuditLog,
+  getMyAdminAccess,
+  setAdminRole
 } = require('../controllers/adminController');
 const { auditAdminRequests } = require('../utils/auditLog');
+const { allow, onlyPrimary } = require('../utils/adminRoles');
 const { listComplaints, updateComplaint } = require('../controllers/complaintController');
 const { addWallpaper, removeWallpaper, saveWallpaperSettings, resetWallpapers } = require('../controllers/siteController');
 const {
@@ -42,53 +45,63 @@ const {
 // and every change (plus every look at personal data) is written to the admin activity log
 router.use(authMiddleware, requireAdmin, auditAdminRequests);
 
-router.get('/audit-log', listAuditLog);
+// What the logged-in admin may use (the portal shows only these tabs)
+router.get('/me', getMyAdminAccess);
 
-router.get('/stats', getStats);
-router.get('/overview', getOverview);
-router.get('/admins', listAdmins);
-router.post('/admins', createAdmin);
-router.delete('/admins/:id', removeAdmin);
+// Overview: every admin
+router.get('/stats', allow('overview'), getStats);
+router.get('/overview', allow('overview'), getOverview);
 
-router.get('/customers', listCustomers);
-router.delete('/customers/:id', removeCustomer);
+// Admins and the activity log: primary admin only
+router.get('/audit-log', onlyPrimary, listAuditLog);
+router.get('/admins', onlyPrimary, listAdmins);
+router.post('/admins', onlyPrimary, createAdmin);
+router.patch('/admins/:id/role', onlyPrimary, setAdminRole);
+router.delete('/admins/:id', onlyPrimary, removeAdmin);
 
-router.get('/sellers', listSellers);
-router.get('/sellers/:id/verification', getSellerVerification);
-router.patch('/sellers/:id/photos', updateSellerPhotos);
-router.get('/sellers/:id/identity-documents', getSellerIdentityDocuments);
-router.get('/sellers/:id/business-registration', getSellerBusinessRegistration);
-router.patch('/sellers/:id/identity-review', reviewSellerIdentity);
-router.get('/sellers/:id/products', getSellerProducts);
-router.patch('/sellers/:id/status', setSellerStatus);
-router.delete('/sellers/:id', removeSeller);
+// Customers and complaints: support
+router.get('/customers', allow('customers'), listCustomers);
+router.delete('/customers/:id', allow('customers'), removeCustomer);
+router.get('/complaints', allow('complaints'), listComplaints);
+router.patch('/complaints/:id', allow('complaints'), updateComplaint);
 
-router.get('/products', listProducts);
-router.patch('/products/:id', setProductPublished);
-router.delete('/products/:id', deleteProduct);
+// Sellers, their NIC/BR documents and products: seller reviewers
+const sellers = allow('sellers');
+router.get('/sellers', sellers, listSellers);
+router.get('/sellers/:id/verification', sellers, getSellerVerification);
+router.patch('/sellers/:id/photos', sellers, updateSellerPhotos);
+router.get('/sellers/:id/identity-documents', sellers, getSellerIdentityDocuments);
+router.get('/sellers/:id/business-registration', sellers, getSellerBusinessRegistration);
+router.patch('/sellers/:id/identity-review', sellers, reviewSellerIdentity);
+router.get('/sellers/:id/products', sellers, getSellerProducts);
+router.patch('/sellers/:id/status', sellers, setSellerStatus);
+router.delete('/sellers/:id', sellers, removeSeller);
+router.get('/products', sellers, listProducts);
+router.patch('/products/:id', sellers, setProductPublished);
+router.delete('/products/:id', sellers, deleteProduct);
 
-router.get('/complaints', listComplaints);
-router.patch('/complaints/:id', updateComplaint);
+// Home page pictures and e-learning courses: content editors
+const content = allow('content');
+router.post('/site/wallpapers', content, addWallpaper);
+router.delete('/site/wallpapers/:id', content, removeWallpaper);
+router.put('/site/wallpaper-settings', content, saveWallpaperSettings);
+router.delete('/site/wallpapers', content, resetWallpapers);
 
-router.post('/site/wallpapers', addWallpaper);
-router.delete('/site/wallpapers/:id', removeWallpaper);
-router.put('/site/wallpaper-settings', saveWallpaperSettings);
-router.delete('/site/wallpapers', resetWallpapers);
-
-router.get('/learning-courses', listAdminCourses);
-router.post('/learning-courses/translate', translateCourseContent);
-router.post('/learning-courses', createCourse);
-router.put('/learning-courses/:courseId', updateCourse);
-router.patch('/learning-courses/:courseId/published', setCoursePublished);
-router.get('/learning-courses/:courseId/media/:slot', getAdminCourseMedia);
+router.get('/learning-courses', content, listAdminCourses);
+router.post('/learning-courses/translate', content, translateCourseContent);
+router.post('/learning-courses', content, createCourse);
+router.put('/learning-courses/:courseId', content, updateCourse);
+router.patch('/learning-courses/:courseId/published', content, setCoursePublished);
+router.get('/learning-courses/:courseId/media/:slot', content, getAdminCourseMedia);
 router.put(
   '/learning-courses/:courseId/media/:slot',
+  content,
   express.raw({
     type: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'audio/aac', 'audio/mp4', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/webm'],
     limit: '100mb',
   }),
   uploadCourseMedia
 );
-router.delete('/learning-courses/:courseId/media/:slot', deleteCourseMedia);
+router.delete('/learning-courses/:courseId/media/:slot', content, deleteCourseMedia);
 
 module.exports = router;

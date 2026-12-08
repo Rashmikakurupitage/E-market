@@ -4,6 +4,7 @@ const nicVault = require('../utils/nicVault');
 const personalData = require('../utils/personalData');
 const { accountMatches, customerIdsByName } = require('../utils/personalSearch');
 const bcrypt = require('bcryptjs');
+const { isValidRole, ROLES } = require('../utils/adminRoles');
 
 // Every route here is behind authmiddleware + requireAdmin (see routes/adminRoutes.js)
 
@@ -25,7 +26,11 @@ exports.createAdmin = async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     const phone = String(req.body.phone || '').replace(/[\s-]/g, '');
     const nicNumber = String(req.body.nicNumber || '').trim().toUpperCase();
+    const adminRole = req.body.adminRole === undefined ? 'SELLER_REVIEWER' : String(req.body.adminRole);
 
+    if (!isValidRole(adminRole)) {
+      return res.status(400).json({ code: 'INVALID_ROLE', message: `Role must be one of: ${ROLES.join(', ')}.` });
+    }
     if (!fullName || !email || !phone || !nicNumber) {
       return res.status(400).json({ code: 'MISSING_DETAILS', message: 'All admin details are required.' });
     }
@@ -73,19 +78,19 @@ exports.createAdmin = async (req, res) => {
         role: 'SUPER_ADMIN',
         passwordHash,
         emailVerifiedAt: new Date(),
-        adminProfile: { create: { fullName, nicNumber } }
+        adminProfile: { create: { fullName, nicNumber, adminRole } }
       },
       select: {
         id: true,
         email: true,
         phone: true,
-        adminProfile: { select: { fullName: true } }
+        adminProfile: { select: { fullName: true, adminRole: true } }
       }
     });
 
     res.status(201).json({
       message: 'Admin account created successfully.',
-      admin: { id: admin.id, email: admin.email, phone: admin.phone, fullName: admin.adminProfile.fullName }
+      admin: { id: admin.id, email: admin.email, phone: admin.phone, fullName: admin.adminProfile.fullName, adminRole: admin.adminProfile.adminRole }
     });
   } catch (error) {
     if (error.code === 'P2002') {
@@ -111,7 +116,7 @@ exports.listAdmins = async (req, res) => {
         email: true,
         phone: true,
         createdAt: true,
-        adminProfile: { select: { fullName: true, isPrimary: true } },
+        adminProfile: { select: { fullName: true, isPrimary: true, adminRole: true } },
         profilePhoto: { select: { updatedAt: true } }
       }
     });
@@ -123,6 +128,7 @@ exports.listAdmins = async (req, res) => {
         ...user,
         fullName: adminProfile?.fullName || '',
         isPrimary: !!adminProfile?.isPrimary,
+        adminRole: adminProfile?.isPrimary ? 'FULL_ACCESS' : adminProfile?.adminRole,
         photoVersion: profilePhoto ? profilePhoto.updatedAt.getTime() : null
       }))
     });
@@ -977,5 +983,33 @@ exports.listAuditLog = async (req, res) => {
   } catch (error) {
     console.error('AUDIT_LOG_LIST_ERROR:', error);
     res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+// What the logged-in admin may use, so the portal shows only those tabs
+exports.getMyAdminAccess = (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ isPrimary: req.admin.isPrimary, adminRole: req.admin.role, areas: req.admin.areas });
+};
+
+// Primary admin only: change what another admin may use. It works on their next request.
+exports.setAdminRole = async (req, res) => {
+  try {
+    const id = String(req.params.id);
+    const adminRole = String(req.body?.adminRole || '');
+    if (!isValidRole(adminRole)) {
+      return res.status(400).json({ code: 'INVALID_ROLE', message: `Role must be one of: ${ROLES.join(', ')}.` });
+    }
+    const target = await prisma.adminProfile.findUnique({ where: { userId: id }, select: { isPrimary: true } });
+    if (!target) {
+      return res.status(404).json({ code: 'NOT_FOUND', message: 'Admin not found.' });
+    }
+    if (target.isPrimary) {
+      return res.status(400).json({ code: 'CANNOT_CHANGE_PRIMARY', message: 'The primary admin always has full access.' });
+    }
+    await prisma.adminProfile.update({ where: { userId: id }, data: { adminRole } });
+    res.json({ id, adminRole });
+  } catch (error) {
+    serverError(res, 'ADMIN_SET_ROLE_ERROR:', error);
   }
 };

@@ -19,6 +19,14 @@ enum ApplicationStatus {
   REJECTED
 }
 
+// What an admin may work on (see src/utils/adminRoles.js). The primary admin always has full access.
+enum AdminRole {
+  FULL_ACCESS
+  SELLER_REVIEWER
+  SUPPORT
+  CONTENT_EDITOR
+}
+
 enum IdentityReviewStatus {
   PENDING
   APPROVED
@@ -117,6 +125,8 @@ model AdminProfile {
   nicNumberHash String? @unique // lets an admin be found by NIC without storing it in readable form
   // The primary admin (the first one) is the only admin who can remove other admins
   isPrimary Boolean  @default(false)
+  // Least privilege: each admin only sees what their job needs
+  adminRole AdminRole @default(SELLER_REVIEWER)
   createdAt DateTime @default(now())
   // Last time this admin did something in the admin portal. After 30 minutes without activity the session ends.
   lastActiveAt DateTime?
