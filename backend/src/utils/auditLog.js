@@ -6,7 +6,7 @@ const prisma = require('../config/db');
 
 const MAX_TEXT = 300;
 // Only these request fields are copied into the log, never photos, documents, passwords or codes
-const DETAIL_KEYS = ['status', 'decision', 'published', 'isPublished', 'reason', 'note', 'adminNote', 'resolution', 'priority'];
+const DETAIL_KEYS = ['status', 'decision', 'published', 'isPublished', 'reason', 'note', 'adminNote', 'resolution', 'priority', 'adminRole'];
 // Viewing these shows personal data, so reading them is logged too (other GET requests are not)
 const SENSITIVE_READS = [
   /^\/sellers$/,

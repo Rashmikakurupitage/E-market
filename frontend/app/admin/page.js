@@ -29,7 +29,36 @@ import AdminLearningCourses from '../../src/components/AdminLearningCourses';
 import { CameraModal, shrinkImage } from '../../src/components/NicPhotoUpload';
 import FaceLivenessVerificationModal from '../../src/components/FaceLivenessVerification';
 
-const isAuthError = (err) => [401, 403].includes(err.response?.status);
+// 401 = logged out. A 403 because of the admin's role (ROLE_NOT_ALLOWED / PRIMARY_ADMIN_ONLY) is not a logout.
+const ROLE_CODES = ['ROLE_NOT_ALLOWED', 'PRIMARY_ADMIN_ONLY'];
+const isAuthError = (err) =>
+  err.response?.status === 401 || (err.response?.status === 403 && !ROLE_CODES.includes(err.response?.data?.code));
+
+const ADMIN_ROLES = ['SELLER_REVIEWER', 'SUPPORT', 'CONTENT_EDITOR', 'FULL_ACCESS'];
+// Which part of the portal (see backend/src/utils/adminRoles.js) each tab belongs to
+const TAB_AREAS = {
+  overview: 'overview',
+  customers: 'customers',
+  sellers: 'sellers',
+  products: 'sellers',
+  courses: 'content',
+  complaints: 'complaints',
+  appearance: 'content',
+};
+const tabAllowed = (tab, access) =>
+  !!access && (tab === 'admins' ? access.isPrimary : access.areas.includes(TAB_AREAS[tab]));
+
+function RoleSelect({ id, value, onChange, disabled }) {
+  const { t } = useLanguage();
+  const roles = t.admin.roles;
+  return (
+    <select id={id} value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} className={inputClass(false)}>
+      {ADMIN_ROLES.map((role) => (
+        <option key={role} value={role}>{roles[role].label}</option>
+      ))}
+    </select>
+  );
+}
 
 const formatDate = (value) =>
   new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -358,7 +387,7 @@ function ComplaintDetails({ complaint, onSaved, onChanged, onAuthError }) {
 function CreateAdminPanel({ onCreated, onAuthError }) {
   const { t } = useLanguage();
   const a = t.admin;
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '', nicNumber: '' });
+  const [form, setForm] = useState({ fullName: '', email: '', phone: '', nicNumber: '', adminRole: 'SELLER_REVIEWER' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -374,8 +403,9 @@ function CreateAdminPanel({ onCreated, onAuthError }) {
         email: form.email.trim(),
         phone: form.phone.replace(/[\s-]/g, ''),
         nicNumber: form.nicNumber.trim().toUpperCase(),
+        adminRole: form.adminRole,
       });
-      setForm({ fullName: '', email: '', phone: '', nicNumber: '' });
+      setForm({ fullName: '', email: '', phone: '', nicNumber: '', adminRole: 'SELLER_REVIEWER' });
       onCreated(a.adminCreated);
     } catch (err) {
       if (isAuthError(err)) {
@@ -455,6 +485,9 @@ function CreateAdminPanel({ onCreated, onAuthError }) {
             className={inputClass(false)}
           />
         </Field>
+        <Field id="admin-role" label={a.roleLabel} required hint={`${a.roles[form.adminRole].description} ${a.roleHint}`}>
+          <RoleSelect id="admin-role" value={form.adminRole} onChange={(adminRole) => setForm({ ...form, adminRole })} />
+        </Field>
         <div className="sm:col-span-2 sm:max-w-xs">
           <button type="submit" disabled={submitting} className={primaryButtonClass}>
             {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
@@ -496,6 +529,24 @@ function AdminsPanel({ onChanged, onAuthError }) {
   }, [refreshKey, onAuthError]);
 
   // Called by the confirm box; throwing keeps it open with the reason
+  const [roleSaving, setRoleSaving] = useState(null);
+  const changeRole = async (admin, adminRole) => {
+    setRoleSaving(admin.id);
+    try {
+      await API.patch(`/admin/admins/${admin.id}/role`, { adminRole });
+      setAdmins((list) => list.map((item) => (item.id === admin.id ? { ...item, adminRole } : item)));
+      onChanged(fill(a.roleChanged, { name: admin.fullName || admin.email }));
+    } catch (err) {
+      if (isAuthError(err)) {
+        onAuthError();
+        return;
+      }
+      onChanged(a.roleError, true);
+    } finally {
+      setRoleSaving(null);
+    }
+  };
+
   const removeAdmin = async () => {
     const admin = toRemove;
     setRemoveError('');
@@ -540,13 +591,26 @@ function AdminsPanel({ onChanged, onAuthError }) {
                   <p className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
                     {admin.fullName || admin.email}
                     {admin.isPrimary && <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700"><ShieldCheck className="h-3.5 w-3.5" />{a.primaryAdmin}</span>}
+                    {!admin.isPrimary && a.roles[admin.adminRole] && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{a.roles[admin.adminRole].label}</span>}
                   </p>
+                  {!admin.isPrimary && a.roles[admin.adminRole] && <p className="mt-1 text-xs text-slate-500">{a.roles[admin.adminRole].description}</p>}
                   <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
                     <span className="inline-flex items-center gap-1.5"><Mail className="h-4 w-4 text-slate-400" />{admin.email}</span>
                     <span className="inline-flex items-center gap-1.5"><Phone className="h-4 w-4 text-slate-400" />{admin.phone}</span>
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex shrink-0 flex-wrap items-center gap-3">
+                  {viewerIsPrimary && !admin.isPrimary && (
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                      <span className="sr-only sm:not-sr-only">{a.roleLabel}</span>
+                      <RoleSelect
+                        id={`role-${admin.id}`}
+                        value={admin.adminRole}
+                        disabled={roleSaving === admin.id}
+                        onChange={(adminRole) => changeRole(admin, adminRole)}
+                      />
+                    </label>
+                  )}
                   <p className="text-xs text-slate-500">{fill(a.registered, { date: formatDate(admin.createdAt) })}</p>
                   {viewerIsPrimary && !admin.isPrimary && (
                     <button type="button" onClick={() => { setRemoveError(''); setToRemove(admin); }} className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-red-700 transition-colors">
@@ -2685,6 +2749,8 @@ export default function AdminDashboard() {
   }, []);
   const [stats, setStats] = useState(null);
   const [statsKey, setStatsKey] = useState(0);
+  // What this admin's role allows (GET /admin/me). Tabs outside it are hidden.
+  const [access, setAccess] = useState(null);
   const [notice, setNotice] = useState(null); // { text, error }
 
   // Not an admin (or the login expired): back to the admin login page
@@ -2696,6 +2762,19 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (hydrated && !isAdmin) router.replace('/admin/login');
   }, [hydrated, isAdmin, router]);
+
+  useEffect(() => {
+    if (!hydrated || !isAdmin) return;
+    let ignore = false;
+    API.get('/admin/me')
+      .then((res) => !ignore && setAccess(res.data))
+      .catch((err) => {
+        if (!ignore && isAuthError(err)) loginExpired();
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [hydrated, isAdmin, loginExpired]);
 
   useEffect(() => {
     if (!hydrated || !isAdmin) return;
@@ -2722,7 +2801,7 @@ export default function AdminDashboard() {
     setStatsKey((key) => key + 1);
   }, []);
 
-  if (!hydrated || !isAdmin) {
+  if (!hydrated || !isAdmin || !access) {
     return (
       <main className="flex flex-1 items-center justify-center px-4 py-20">
         <LoaderCircle className="h-6 w-6 animate-spin text-brand-600" />
@@ -2739,14 +2818,17 @@ export default function AdminDashboard() {
     { value: 'complaints', label: t.complaints.admin.tab, icon: Flag, badge: stats?.complaints.OPEN },
     { value: 'appearance', label: t.sitePicture.tab, icon: ImageIcon },
     { value: 'admins', label: a.tabAdmins, icon: UserPlus },
-  ];
+  ].filter((item) => tabAllowed(item.value, access));
+  // A tab the role doesn't allow (e.g. from an old link) shows the overview instead
+  const shownTab = tabAllowed(tab, access) ? tab : 'overview';
+  const goTo = (next) => setTab(tabAllowed(next, access) ? next : 'overview');
 
   return (
     <div className="relative isolate min-h-screen w-full">
             <DashboardSidebar
         items={menu}
-        active={tab}
-        onSelect={setTab}
+        active={shownTab}
+        onSelect={goTo}
         name={session.user?.profile?.fullName || a.title}
         subtitle={session.user?.email}
         photoUrl={profilePhotoUrl(session.user)}
@@ -2756,7 +2838,7 @@ export default function AdminDashboard() {
         backHref="/"
         backLabel={t.admin?.publicSite || 'Store'}
         hideDesktopTopBar={true}
-        card={{ icon: ShieldCheck, title: a.title, text: stats ? fill(a.statProductsSub, { count: stats.products.total }) : a.subtitle, label: a.tabSellers, onClick: () => setTab('sellers') }}
+        card={{ icon: ShieldCheck, title: a.title, text: stats ? fill(a.statProductsSub, { count: stats.products.total }) : a.subtitle, label: tabAllowed('sellers', access) ? a.tabSellers : a.tabOverview, onClick: () => goTo('sellers') }}
       >
           <section className="flex flex-col gap-4 rounded-[22px] sm:rounded-[28px] bg-slate-800 p-4 sm:p-6 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
@@ -2796,45 +2878,45 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {tab === 'overview' && <AdminOverview stats={stats} onNavigate={setTab} onAuthError={loginExpired} />}
+          {shownTab === 'overview' && <AdminOverview stats={stats} onNavigate={goTo} onAuthError={loginExpired} />}
 
-          {tab === 'sellers' && (
+          {shownTab === 'sellers' && (
             <section className="overflow-hidden rounded-[28px] bg-white shadow-sm ring-1 ring-ink/5">
               <SellersPanel stats={stats} onChanged={changed} onAuthError={loginExpired} />
             </section>
           )}
 
-          {tab === 'customers' && (
+          {shownTab === 'customers' && (
             <section className="overflow-hidden rounded-[28px] bg-white shadow-sm ring-1 ring-ink/5">
               <CustomersPanel onChanged={changed} onAuthError={loginExpired} onBack={() => setTab('overview')} />
             </section>
           )}
 
-          {tab === 'products' && (
+          {shownTab === 'products' && (
             <section className="overflow-hidden rounded-[28px] bg-white shadow-sm ring-1 ring-ink/5">
               <ProductsPanel onChanged={changed} onAuthError={loginExpired} />
             </section>
           )}
 
-          {tab === 'courses' && (
+          {shownTab === 'courses' && (
             <section className="overflow-hidden rounded-[28px] bg-white shadow-sm ring-1 ring-ink/5">
               <AdminLearningCourses onChanged={changed} onAuthError={loginExpired} />
             </section>
           )}
 
-          {tab === 'complaints' && (
+          {shownTab === 'complaints' && (
             <section className="overflow-hidden rounded-[28px] bg-white shadow-sm ring-1 ring-ink/5">
               <ComplaintsPanel stats={stats} onChanged={changed} onAuthError={loginExpired} />
             </section>
           )}
 
-          {tab === 'appearance' && (
+          {shownTab === 'appearance' && (
             <section className="overflow-hidden rounded-[28px] bg-white shadow-sm ring-1 ring-ink/5">
               <WallpaperPanel onChanged={changed} onAuthError={loginExpired} />
             </section>
           )}
 
-          {tab === 'admins' && (
+          {shownTab === 'admins' && (
             <section className="overflow-hidden rounded-[28px] bg-white shadow-sm ring-1 ring-ink/5">
               <AdminsPanel session={session} onChanged={changed} onAuthError={loginExpired} />
             </section>
