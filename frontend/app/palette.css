@@ -1,19 +1,22 @@
 /* ==========================================================================
-   Colour palette: "Lotus & Gold" (the default look)
+   Colour palette: "Cinnamon & Saffron" (the default look)
 
-   Deep plum for banners and main buttons, lotus rose for highlights,
-   antique gold for small premium touches, on a warm ivory page.
-   Dark mode is a deep aubergine with the rose and gold glowing on it.
+   Warm and earthy, with a handmade feel that suits crafts, spices and food.
+   Cinnamon brown for banners and main buttons, terracotta for highlights,
+   saffron gold for small premium touches, on a warm cream page.
+   Dark mode is a deep cocoa with the terracotta and saffron glowing on it.
 
    Every text colour here meets WCAG AA (4.5:1) on the surface it sits on,
    because many of our users are older and read on low-cost phones:
-     charcoal #2B2530 on ivory      13.9:1
-     plum     #4A1D3F on ivory      12.8:1
-     rose     #A8436A on ivory       5.4:1  (links, rose buttons with white text 5.7:1)
-     tea green #3F7D5C on ivory      4.6:1  (white on it 4.9:1)
-     ivory text on aubergine        16.5:1
-   The brighter rose #C2547A and gold #B8893A are only used for icons,
-   hearts, borders and glows, never for small text on a light background.
+     dark cocoa #2E1E16 on cream        14.6:1
+     cinnamon  #7A3E1D on cream / white text on it   8.3:1
+     terracotta #AD5638 on cream         4.6:1  (links, buttons with white text 5.0:1)
+     bronze    #9B681F with white text   4.8:1  (gold end of gradient buttons)
+     tea green #3F7D5C on cream          4.8:1  (in stock, delivered)
+     cream text on cocoa                17.2:1
+   The brighter terracotta #C4623F and saffron #E0952B are only used for
+   icons, hearts, borders, glows and gold buttons with dark text (6.5:1),
+   never for small white or light text.
 
    Only the default palette is changed. The other colour choices in the
    colours menu (ocean, forest, royal, slate) set data-accent on <html>
@@ -38,55 +41,55 @@
   --dk-slate-950: #1c1829;
 }
 
-/* ---------- Lotus & Gold: light ---------- */
+/* ---------- Cinnamon & Saffron: light ---------- */
 :root:not([data-accent]) {
-  --color-ink: #2b2530; /* charcoal: body text */
-  --color-cream: #fbf7f2; /* ivory */
-  --color-sand: #f3e9dd;
-  --color-magenta: #a8436a; /* rose that is dark enough for text */
-  --color-magenta-dark: #7e2f55;
-  --color-magenta-light: #ecc0d1;
-  --color-saffron: #b8893a; /* antique gold */
-  --color-turmeric: #d9b56a; /* light gold: stars, glows */
-  --color-leaf: #3f7d5c; /* tea green: in stock, delivered, success */
+  --color-ink: #2e1e16; /* dark cocoa: body text */
+  --color-cream: #faf4ea; /* cream */
+  --color-sand: #f7e9d3;
+  --color-magenta: #ad5638; /* terracotta that is dark enough for text */
+  --color-magenta-dark: #944a2a;
+  --color-magenta-light: #eac8bc;
+  --color-saffron: #e0952b; /* saffron */
+  --color-turmeric: #e9b56b; /* light saffron: stars, glows */
+  --color-leaf: #3c7858; /* tea green: in stock, delivered, success */
 
-  --color-brand-50: #fbf1f5;
-  --color-brand-100: #f6e0e9;
-  --color-brand-200: #ecc0d1;
-  --color-brand-300: #dc94b1;
-  --color-brand-500: #c2547a; /* lotus rose */
-  --color-brand-600: #a8436a;
-  --color-brand-700: #7e2f55;
-  --color-brand-800: #4a1d3f; /* deep plum */
-  --color-brand-900: #2b2530;
+  --color-brand-50: #fbf4f2;
+  --color-brand-100: #f6e7e2;
+  --color-brand-200: #eac8bc;
+  --color-brand-300: #dfa995;
+  --color-brand-500: #c4623f; /* terracotta */
+  --color-brand-600: #ad5638;
+  --color-brand-700: #944a2a;
+  --color-brand-800: #7a3e1d; /* cinnamon brown */
+  --color-brand-900: #2e1e16;
 
-  --plum: #4a1d3f;
-  --gold: #b8893a;
-  --gold-rgb: 184 137 58;
-  --accent-rgb: 194 84 122;
-  --accent2-rgb: 184 137 58;
-  --theme-bg: #fbf7f2;
-  --theme-bg-glow1: rgb(217 181 106 / 0.26);
-  --theme-bg-glow2: rgb(74 29 63 / 0.08);
+  --plum: #7a3e1d;
+  --gold: #e0952b;
+  --gold-rgb: 224 149 43;
+  --accent-rgb: 196 98 63;
+  --accent2-rgb: 224 149 43;
+  --theme-bg: #faf4ea;
+  --theme-bg-glow1: rgb(233 181 107 / 0.26);
+  --theme-bg-glow2: rgb(122 62 29 / 0.08);
 
-  --plum-panel: linear-gradient(140deg, #3b1633 0%, #4a1d3f 48%, #2e1229 100%);
-  /* Main buttons are deep plum (the name stays "rose" so existing code keeps working) */
-  --rose-button: linear-gradient(135deg, #5e2852 0%, #4a1d3f 100%);
+  --plum-panel: linear-gradient(140deg, #623217 0%, #7a3e1d 48%, #4c2612 100%);
+  /* Main buttons are cinnamon brown (the names "plum" and "rose" stay so existing code keeps working) */
+  --rose-button: linear-gradient(135deg, #8a5538 0%, #7a3e1d 100%);
 }
 
 :root:not([data-accent]):not([data-theme='dark']) body {
-  background-color: #fbf7f2;
+  background-color: #faf4ea;
 }
 
-/* Main buttons: plum with a soft plum shadow instead of a pink one */
+/* Main buttons: cinnamon with a soft cinnamon shadow */
 :root:not([data-accent]):not([data-theme='dark']) :is(button, a):is(.bg-ink, .bg-slate-900, .bg-slate-950):not(:disabled),
 :root:not([data-accent]) .btn-rose {
-  box-shadow: 0 10px 22px -10px rgb(74 29 63 / 0.6), 0 1px 0 rgb(255 255 255 / 0.18) inset;
+  box-shadow: 0 10px 22px -10px rgb(122 62 29 / 0.6), 0 1px 0 rgb(255 255 255 / 0.18) inset;
 }
 
-/* Gold touches: a thin gold edge around plum banners, and a gold line under the top bar */
+/* Gold touches: a thin saffron edge around cinnamon banners, and a gold line under the top bar */
 :root:not([data-accent]) :is(div, section, aside, footer, header):is(.bg-ink, .bg-slate-950, .bg-slate-900, .bg-slate-800):is([class*='rounded-['], .rounded-2xl, .rounded-3xl) {
-  box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / 0.45), 0 18px 40px -22px rgb(74 29 63 / 0.55);
+  box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / 0.45), 0 18px 40px -22px rgb(122 62 29 / 0.55);
 }
 :root:not([data-accent]) header.sticky {
   border-bottom-color: rgb(var(--gold-rgb) / 0.35);
@@ -99,88 +102,88 @@
   border-color: rgb(var(--gold-rgb) / 0.35);
 }
 
-/* ---------- Lotus & Gold: dark (aubergine) ---------- */
+/* ---------- Cinnamon & Saffron: dark (cocoa) ---------- */
 :root:not([data-accent])[data-theme='dark'] {
-  --dk-bg: #1e1220;
-  --dk-surface: 42 25 40;
-  --dk-panel: 52 32 49;
-  --dk-sand: 64 41 60;
-  --dk-text: 250 244 238;
-  --dk-ink: #a8436a; /* main buttons glow rose; white text 5.7:1 */
-  --dk-slate-50: #241623;
-  --dk-slate-100: #2b1b29;
-  --dk-slate-200: #362433;
-  --dk-slate-300: #452f41;
-  --dk-slate-800: #3a2537;
-  --dk-slate-900: #311f2f;
-  --dk-slate-950: #291a27;
+  --dk-bg: #1c130e;
+  --dk-surface: 66 43 30;
+  --dk-panel: 75 54 41;
+  --dk-sand: 87 66 55;
+  --dk-text: 252 247 240;
+  --dk-ink: #ad5638; /* main buttons glow terracotta; white text 5.0:1 */
+  --dk-slate-50: #2f1f16;
+  --dk-slate-100: #442d20;
+  --dk-slate-200: #4d382c;
+  --dk-slate-300: #594439;
+  --dk-slate-800: #513c30;
+  --dk-slate-900: #483125;
+  --dk-slate-950: #3a261b;
 
-  /* Tailwind's dark slate (navy-grey) used by dark: classes becomes aubergine too */
-  --color-slate-500: #7a6276;
-  --color-slate-600: #5a4357;
-  --color-slate-700: #46303f;
-  --color-slate-800: #36222f;
-  --color-slate-900: #2a1928;
-  --color-slate-950: #1e1220;
+  /* Tailwind's dark slate (navy-grey) used by dark: classes becomes warm cocoa too */
+  --color-slate-500: #84756d;
+  --color-slate-600: #6c5a50;
+  --color-slate-700: #5c493e;
+  --color-slate-800: #4d382c;
+  --color-slate-900: #422b1e;
+  --color-slate-950: #1c130e;
 
-  --glass-fill: rgb(48 28 45 / 0.62);
+  --glass-fill: rgb(72 45 30 / 0.62);
   --glass-edge: rgb(var(--gold-rgb) / 0.16);
 }
 
 :root:not([data-accent])[data-theme='dark'] body,
 :root:not([data-accent])[data-theme='dark'] .bg-mesh {
-  background-color: #1e1220;
+  background-color: #1c130e;
   background-image:
-    radial-gradient(55rem 40rem at 0% 0%, rgb(194 84 122 / 0.2), transparent 60%),
-    radial-gradient(50rem 36rem at 100% 8%, rgb(74 29 63 / 0.55), transparent 60%),
-    radial-gradient(48rem 36rem at 85% 100%, rgb(184 137 58 / 0.13), transparent 60%),
-    radial-gradient(40rem 30rem at 5% 95%, rgb(63 125 92 / 0.09), transparent 60%);
+    radial-gradient(55rem 40rem at 0% 0%, rgb(196 98 63 / 0.2), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 8%, rgb(122 62 29 / 0.55), transparent 60%),
+    radial-gradient(48rem 36rem at 85% 100%, rgb(224 149 43 / 0.13), transparent 60%),
+    radial-gradient(40rem 30rem at 5% 95%, rgb(60 120 88 / 0.09), transparent 60%);
   background-attachment: fixed;
 }
 
-/* Floating bars and the dashboard side menu: aubergine glass */
+/* Floating bars and the dashboard side menu: cocoa glass */
 :root:not([data-accent])[data-theme='dark'] :is(header.sticky, .bottom-tabs) {
-  background-color: rgb(30 18 32 / 0.8);
+  background-color: rgb(28 19 14 / 0.8);
 }
 :root:not([data-accent])[data-theme='dark'] :is(.dashboard-canvas > aside, .dashboard-canvas header) {
-  background-color: rgb(30 18 32 / 0.76);
+  background-color: rgb(28 19 14 / 0.76);
 }
 
-/* Banners: plum with a gold edge, and a gold glow in the drifting light */
+/* Banners: cinnamon with a saffron edge, and a gold glow in the drifting light */
 :root:not([data-accent])[data-theme='dark'] :is(div, section, aside, footer, header):is(.bg-ink, .bg-slate-950, .bg-slate-900, .bg-slate-800):is([class*='rounded-['], .rounded-2xl, .rounded-3xl, footer) {
-  background-color: #3b1633;
-  background-image: linear-gradient(140deg, #34132e 0%, #4a1d3f 50%, #2a1026 100%);
+  background-color: #623217;
+  background-image: linear-gradient(140deg, #552b14 0%, #7a3e1d 50%, #472411 100%);
 }
 :root:not([data-accent]) :is(section, div, footer).overflow-hidden.isolate:is(.bg-ink, .bg-slate-950, .bg-slate-900, .bg-slate-800)::before {
   background:
-    radial-gradient(30% 35% at 30% 40%, rgb(194 84 122 / 0.38), transparent 70%),
-    radial-gradient(25% 30% at 70% 60%, rgb(184 137 58 / 0.3), transparent 70%),
-    radial-gradient(22% 28% at 55% 25%, rgb(217 181 106 / 0.16), transparent 70%);
+    radial-gradient(30% 35% at 30% 40%, rgb(196 98 63 / 0.38), transparent 70%),
+    radial-gradient(25% 30% at 70% 60%, rgb(224 149 43 / 0.3), transparent 70%),
+    radial-gradient(22% 28% at 55% 25%, rgb(233 181 107 / 0.16), transparent 70%);
 }
 
 /* Fallback when the phone cannot blur */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root:not([data-accent])[data-theme='dark'] :is(header.sticky, .bottom-tabs) {
-    background-color: rgb(30 18 32 / 0.97);
+    background-color: rgb(28 19 14 / 0.97);
   }
 }
 @media (prefers-reduced-transparency: reduce) {
   :root:not([data-accent])[data-theme='dark'] {
-    --glass-fill: rgb(42 25 40 / 0.98);
+    --glass-fill: rgb(66 43 30 / 0.98);
   }
 }
 
-/* Rose-to-gold gradients often carry white text (active menu item, "Add product").
-   Their gold end uses a deeper bronze-gold so white text keeps 4.5:1 or better all the way across. */
+/* Terracotta-to-saffron gradients often carry white text (active menu item, "Add product").
+   Their gold end uses a deeper bronze so white text keeps 4.5:1 or better all the way across. */
 :root:not([data-accent]) .to-saffron {
-  --tw-gradient-to: #8f6a2c;
+  --tw-gradient-to: #9b681f;
 }
 
-/* "Verified seller" badge on product cards: plum with a gold edge and a gold tick */
+/* "Verified seller" badge on product cards: cinnamon with a saffron edge and a saffron tick */
 :root:not([data-accent]) .seller-badge {
-  background-color: #4a1d3f;
-  box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / 0.7), 0 6px 14px -6px rgb(74 29 63 / 0.6);
+  background-color: #7a3e1d;
+  box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / 0.7), 0 6px 14px -6px rgb(122 62 29 / 0.6);
 }
 :root:not([data-accent]) .seller-badge svg {
-  color: #d9b56a;
+  color: #e9b56b;
 }
