@@ -12,6 +12,8 @@ import { useSession, useHydrated } from '../../src/lib/auth';
 import { CATEGORIES, SAMPLE_PRODUCTS, formatPrice, getSeller, initials, messengerLink, whatsappOrderLink, withSampleProducts } from '../../src/lib/catalog';
 import ProductCard, { trackContactClick } from '../../src/components/ProductCard';
 import SearchAutocomplete from '../../src/components/SearchAutocomplete';
+import VoiceSearchButton from '../../src/components/VoiceSearchButton';
+import { matchesSearch } from '../../src/lib/searchWords';
 import PriceTag from '../../src/components/DiscountBadge';
 import SellerStatusBadge from '../../src/components/SellerStatusBadge';
 import { useCanContact } from '../../src/components/ContactGate';
@@ -506,12 +508,11 @@ export default function StorePage() {
         if (min !== null && (!hasPrice || price < min)) return false;
         if (max !== null && (!hasPrice || price > max)) return false;
         if (!q) return true;
-        return [product.title, product.description, product.category, seller.businessName, seller.district, ...(Array.isArray(product.tags) ? product.tags : [])].some((v) =>
-          String(v || '').toLowerCase().includes(q)
-        );
+        // Every word must match; Sinhala and Tamil words also match their English meaning (see searchWords.js)
+        return matchesSearch([product.title, product.description, product.category, t.categories?.[product.category], seller.businessName, seller.district, ...(Array.isArray(product.tags) ? product.tags : [])], q);
       })
       .sort(SORTS[sort]);
-  }, [products, query, category, district, minPrice, maxPrice, sort]);
+  }, [products, query, category, district, minPrice, maxPrice, sort, t.categories]);
 
 
   const filtersUsed = query || category !== 'all' || district !== 'all' || minPrice || maxPrice;
@@ -574,6 +575,12 @@ export default function StorePage() {
                     ariaLabel={t.searchPlaceholder}
                     clearLabel={t.clearSearch}
                     className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-white placeholder:text-white/45 focus:outline-none sm:text-base"
+                  />
+                  <VoiceSearchButton
+                    onResult={(said) => {
+                      setQuery(said);
+                      document.getElementById('results')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
                   />
                 </div>
                 <button type="submit" className="btn-shine shrink-0 rounded-xl xs:rounded-full bg-magenta px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-magenta/30 transition-colors hover:bg-magenta-dark text-center">
