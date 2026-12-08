@@ -19,6 +19,7 @@ import WhatsAppIcon from '../src/components/WhatsAppIcon';
 import Reveal from '../src/components/Reveal';
 import { Lotus, Sparkle, DotGrid, Squiggle } from '../src/components/Art';
 import { useRecentProducts } from '../src/lib/recentProducts';
+import { loadCatalog, saveCatalog } from '../src/lib/offlineCatalog';
 
 const SRI_LANKA_DISTRICTS = [
   'Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo', 'Galle', 'Gampaha',
@@ -245,9 +246,14 @@ export default function Home() {
         const fetched = res.data?.products || res.data;
         if (!ignore && Array.isArray(fetched)) {
           setProducts(withSampleProducts(fetched));
+          saveCatalog(fetched);
         }
       })
-      .catch(() => console.log('Using sample products'))
+      .catch(() => {
+        // No connection: use the products saved on this phone, if any
+        const saved = loadCatalog();
+        if (!ignore && saved) setProducts(withSampleProducts(saved.products));
+      })
       .finally(() => {
         if (!ignore) setLoading(false);
       });
