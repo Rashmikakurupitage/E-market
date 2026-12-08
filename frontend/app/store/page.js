@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   BadgeCheck, BookOpen, Info, LayoutDashboard, MapPin, Package, PackageSearch, PackagePlus,
-  Palette, Search, Layers, SlidersHorizontal, CookingPot, Flower2, Sparkles, Wheat, Star, Store, Tag, X, ArrowRight, Share2, WifiOff,
+  Palette, Search, Layers, SlidersHorizontal, CookingPot, Flower2, Sparkles, Wheat, Star, Store, Tag, X, ArrowRight, Share2, WifiOff, ShoppingCart, Check,
 } from 'lucide-react';
 import API from '../../src/lib/api';
 import { useLanguage, fill } from '../../src/lib/i18n';
@@ -34,6 +34,9 @@ import ReviewModal from '../../src/components/ReviewModal';
 import { profilePhotoUrl } from '../../src/lib/profilePhoto';
 import { addRecentProduct } from '../../src/lib/recentProducts';
 import { loadCatalog, saveCatalog } from '../../src/lib/offlineCatalog';
+import { addToCart, openCart } from '../../src/lib/cart';
+import { flyToCart } from '../../src/lib/flyToCart';
+import { morphPhoto } from '../../src/lib/morph';
 
 const FLAG_URL = 'https://upload.wikimedia.org/wikipedia/commons/1/11/Flag_of_Sri_Lanka.svg';
 
@@ -108,7 +111,7 @@ function SellerLine({ product }) {
 
 
 // Full details in a pop-up: big picture, description, seller and contact actions
-function QuickView({ product, onClose }) {
+function QuickView({ product, onClose, morphed = false }) {
   const { t, lang } = useLanguage();
   const session = useSession();
   const s = t.store;
@@ -123,6 +126,18 @@ function QuickView({ product, onClose }) {
   const whatsapp = canContact && !example ? whatsappOrderLink(product) : null;
   const messenger = canContact && !example ? messengerLink(product) : null;
   const dialogRef = useRef(null);
+  const [justAdded, setJustAdded] = useState(false);
+  const role = session?.user?.role;
+  // Customers and visitors can add to the cart; sellers and staff cannot buy
+  const canBuy = !example && product.stock !== 0 && product.price !== null && product.price !== undefined && (!role || role === 'CUSTOMER');
+  const addProductToCart = (event) => {
+    const button = event.currentTarget;
+    addToCart(product);
+    setJustAdded(true);
+    window.setTimeout(() => setJustAdded(false), 2200);
+    // The photo flies from the button into the cart, then the cart opens
+    flyToCart(button, image, () => window.setTimeout(openCart, 250));
+  };
   const shareProduct = async () => {
     const url = new URL(`/store?product=${encodeURIComponent(product.id)}`, window.location.origin).toString();
     const shareData = { title: product.title, text: product.description, url };
@@ -193,14 +208,14 @@ function QuickView({ product, onClose }) {
   return (
     <Portal>
       <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6">
-      <div aria-hidden="true" className="absolute inset-0 animate-page-in bg-ink/50 backdrop-blur-sm" onClick={onClose} />
+      <div aria-hidden="true" className="glass-backdrop absolute inset-0 animate-page-in" onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="quick-view-title"
         tabIndex={-1}
-        className="relative grid max-h-[92vh] w-full max-w-4xl animate-zoom-in overflow-y-auto rounded-t-[32px] bg-white shadow-2xl focus:outline-none sm:rounded-[32px] md:grid-cols-2"
+        className={`glass-panel no-glass relative grid max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-[32px] bg-white shadow-2xl focus:outline-none sm:rounded-[32px] md:grid-cols-2 ${morphed ? '' : 'animate-zoom-in'}`}
       >
         <button
           type="button"
@@ -211,7 +226,8 @@ function QuickView({ product, onClose }) {
           <X className="h-5 w-5" />
         </button>
 
-        <div className="relative aspect-square bg-sand md:aspect-auto md:min-h-[460px]">
+        {/* On computers the photo stays in view while the details beside it scroll */}
+        <div className="qv-photo relative aspect-square bg-sand md:sticky md:top-0 md:aspect-auto md:h-[min(92vh,680px)] md:min-h-[460px] md:self-start">
           {image ? (
             <img src={image} alt={product.title} decoding="async" className="absolute inset-0 h-full w-full object-cover" />
           ) : (
@@ -314,6 +330,16 @@ function QuickView({ product, onClose }) {
           )}
 
           <div className="mt-auto pt-6">
+            {canBuy && (
+              <button
+                type="button"
+                onClick={addProductToCart}
+                className="mb-2.5 flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-ink px-5 py-3.5 text-base font-bold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-magenta"
+              >
+                {justAdded ? <Check className="h-5 w-5" /> : <ShoppingCart className="h-5 w-5" />}
+                <span aria-live="polite">{justAdded ? s.added : s.addToCart}</span>
+              </button>
+            )}
             <div className="flex flex-col gap-2.5 sm:flex-row">
               {!example && <HeartButton product={product} className="h-[50px] w-full shrink-0 bg-white sm:w-[50px]" />}
               <button
@@ -408,14 +434,30 @@ export default function StorePage() {
   const [homeDistrict, setHomeDistrict] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [morphed, setMorphed] = useState(false);
+  const selectedRef = useRef(null);
+  useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
   // Let visitors inspect products; registration is requested only when they want to contact a seller.
-  const openProduct = (product) => {
+  // The photo grows from the card into the pop-up (src/lib/morph.js).
+  const openProduct = (product, photo) => {
     addRecentProduct(product.id);
-    setSelected(product);
+    morphPhoto(photo, () => {
+      setMorphed(Boolean(photo));
+      setSelected(product);
+    }, '.qv-photo');
   };
 
   const closeProduct = useCallback(() => {
-    setSelected(null);
+    const current = selectedRef.current;
+    const done = () => {
+      setSelected(null);
+      setMorphed(false);
+    };
+    // ...and shrinks back into its card when the pop-up closes
+    if (current) morphPhoto(document.querySelector('.qv-photo'), done, `[data-product-photo="${CSS.escape(String(current.id))}"]`);
+    else done();
     if (new URLSearchParams(window.location.search).has('product')) window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
@@ -820,7 +862,7 @@ export default function StorePage() {
               <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-3">
                 {visible.map((product, index) => (
                   <Reveal key={product.id} delay={(index % 3) * 80} className="grid min-w-0 grid-cols-1">
-                    <ProductCard product={product} onOpen={() => openProduct(product)} note={distanceNote(product)} />
+                    <ProductCard product={product} onOpen={(item, photo) => openProduct(product, photo)} note={distanceNote(product)} />
                   </Reveal>
                 ))}
               </div>
@@ -884,7 +926,7 @@ export default function StorePage() {
         </Reveal>
       </div>
 
-      {selected && <QuickView key={selected.id} product={selected} onClose={closeProduct} />}
+      {selected && <QuickView key={selected.id} product={selected} onClose={closeProduct} morphed={morphed} />}
     </main>
   );
 }

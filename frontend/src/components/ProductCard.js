@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BadgeCheck, MapPin, Star } from 'lucide-react';
 import WhatsAppIcon from './WhatsAppIcon';
@@ -35,13 +35,15 @@ export default function ProductCard({ product, onOpen, note = null }) {
   const { canContact } = useCanContact();
   const router = useRouter();
   const hydrated = useHydrated();
+  const photoRef = useRef(null);
 
   // Product details are open to everyone; customer registration is only needed to contact a seller.
   const openInStore = () => {
     if (!hydrated) return;
     addRecentProduct(product.id);
     if (onOpen) {
-      onOpen(product);
+      // The photo box is passed on so the pop-up can grow out of it (src/lib/morph.js)
+      onOpen(product, photoRef.current);
       return;
     }
     const target = `/store?product=${encodeURIComponent(product.id)}`;
@@ -64,6 +66,7 @@ export default function ProductCard({ product, onOpen, note = null }) {
   return (
     <>
       <article
+        data-tilt
         className="group relative flex h-full min-w-0 flex-col rounded-[22px] border border-ink/8 bg-white p-2 shadow-sm sm:rounded-[28px] sm:p-3 shadow-ink/5 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-ink/10 hover:border-ink/15"
       >
         <button
@@ -73,7 +76,7 @@ export default function ProductCard({ product, onOpen, note = null }) {
           className="flex w-full flex-1 flex-col rounded-[18px] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-magenta"
         >
           {/* Image */}
-          <div className="shine photo-placeholder relative aspect-square overflow-hidden rounded-[20px]">
+          <div ref={photoRef} data-product-photo={product.id} className="shine photo-placeholder relative aspect-square overflow-hidden rounded-[20px]">
             {image && !imageFailed ? (
               <FadeImage
                 src={image}

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { Download, House, LifeBuoy, Store, UserRound, Wifi, WifiOff, X } from 'lucide-react';
 import { useLanguage } from '../lib/i18n';
 import { homePathFor, useSession } from '../lib/auth';
+import CartDrawer from './CartDrawer';
 
 const DISMISS_KEY = 'lw-install-dismissed';
 
@@ -174,6 +175,8 @@ export default function AppShell() {
       <ServiceWorker />
       <OfflineStrip />
       <BottomTabs />
+      {/* The cart drawer lives here so it also opens on account pages (they have no site header) */}
+      <CartDrawer />
       <InstallBanner />
     </>
   );

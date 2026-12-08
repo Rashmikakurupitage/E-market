@@ -7,6 +7,7 @@ import API from '../lib/api';
 import { effectivePrice, formatPrice } from '../lib/catalog';
 import { useLanguage } from '../lib/i18n';
 import { addToCart, openCart } from '../lib/cart';
+import { flyToCart } from '../lib/flyToCart';
 import { forgetWishlistItem } from '../lib/saved';
 import { StockAlertButton } from './SaveProductButtons';
 
@@ -69,8 +70,18 @@ export default function CustomerWishlist({ onAuthError }) {
       </h2>
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       {status === 'loading' ? (
-        <div className="mt-5 flex min-h-32 items-center justify-center text-sm text-ink/55">
-          <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />{copy.loading}
+        // Golden shimmer cards while the saved products load
+        <div className="mt-5 grid gap-3 sm:grid-cols-2" role="status" aria-label={copy.loading}>
+          {[0, 1].map((key) => (
+            <div key={key} className="flex gap-3 rounded-2xl p-3 ring-1 ring-ink/5">
+              <div className="skeleton h-20 w-20 shrink-0 rounded-xl" />
+              <div className="flex-1 space-y-2.5 py-1">
+                <div className="skeleton h-4 w-3/4 rounded-full" />
+                <div className="skeleton h-3 w-1/2 rounded-full" />
+                <div className="skeleton h-8 w-28 rounded-full" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : status === 'error' ? (
         <button type="button" onClick={retry} className="mt-4 rounded-full px-4 py-2 text-sm font-semibold text-magenta ring-1 ring-magenta/20">
@@ -106,7 +117,7 @@ export default function CustomerWishlist({ onAuthError }) {
                   <button
                     type="button"
                     disabled={product.price == null || product.stock === 0}
-                    onClick={() => { addToCart(product); openCart(); }}
+                    onClick={(event) => { addToCart(product); flyToCart(event.currentTarget, product.images?.[0], openCart); }}
                     aria-label={t.store.addToCart}
                     title={t.store.addToCart}
                     className="inline-flex items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-magenta disabled:cursor-not-allowed disabled:opacity-50"

@@ -7,6 +7,10 @@ import { fill, useLanguage } from '../lib/i18n';
 import { formatPrice } from '../lib/catalog';
 import { Card, Empty } from './AdminOverview';
 import ListenButton from './ListenButton';
+import CountUp from './CountUp';
+
+const money = (value) => <CountUp value={value} duration={1200} format={formatPrice} />;
+const count = (value) => <CountUp value={value} duration={1000} format={(n) => n.toLocaleString('en-LK')} />;
 
 const RANGES = [3, 6, 12];
 const LOCALES = { en: 'en-GB', si: 'si-LK', ta: 'ta-LK' };
@@ -165,7 +169,7 @@ export default function SellerSalesReport({ onAuthError, reloadKey: outsideReloa
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-linear-to-r from-magenta/10 to-saffron/10 p-4 ring-1 ring-magenta/10">
             <div>
               <p className="text-sm font-semibold text-ink/65">{r.thisMonth}</p>
-              <p className="text-2xl font-extrabold text-ink sm:text-3xl">{formatPrice(data.thisMonth.earned)}</p>
+              <p className="text-2xl font-extrabold text-ink sm:text-3xl">{money(data.thisMonth.earned)}</p>
               {trend?.text && (
                 <p className={`mt-1 inline-flex items-center gap-1.5 text-sm font-bold ${trend.dir === 'down' ? 'text-red-700' : trend.dir === 'up' ? 'text-leaf' : 'text-ink/60'}`}>
                   {trend.dir === 'down' ? <TrendingDown className="h-4 w-4" /> : <TrendingUp className="h-4 w-4" />}
@@ -188,10 +192,10 @@ export default function SellerSalesReport({ onAuthError, reloadKey: outsideReloa
           </div>
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat icon={Wallet} label={r.earned} value={formatPrice(data.totals.earned)} hint={r.earnedHint} tone="text-leaf" />
-            <Stat icon={Truck} label={r.onTheWay} value={formatPrice(data.totals.onTheWay)} hint={r.onTheWayHint} tone="text-saffron" />
-            <Stat icon={ShoppingBag} label={r.orders} value={data.totals.orders.toLocaleString('en-LK')} hint={`${r.itemsSold}: ${data.totals.units.toLocaleString('en-LK')}`} />
-            <Stat icon={Sparkles} label={r.averageOrder} value={formatPrice(data.totals.averageOrder)} />
+            <Stat icon={Wallet} label={r.earned} value={money(data.totals.earned)} hint={r.earnedHint} tone="text-leaf" />
+            <Stat icon={Truck} label={r.onTheWay} value={money(data.totals.onTheWay)} hint={r.onTheWayHint} tone="text-saffron" />
+            <Stat icon={ShoppingBag} label={r.orders} value={count(data.totals.orders)} hint={`${r.itemsSold}: ${data.totals.units.toLocaleString('en-LK')}`} />
+            <Stat icon={Sparkles} label={r.averageOrder} value={money(data.totals.averageOrder)} />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">

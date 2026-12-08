@@ -5,12 +5,14 @@ import "./dark-theme.css";
 import "./glass-theme.css";
 import "./motion.css";
 import "./premium.css";
+import "./glass-motion.css";
 import "./readability.css";
 import "./palette.css";
 import { LanguageProvider } from "../src/lib/i18n";
 import SiteFrame from "../src/components/SiteFrame";
 import AppShell from "../src/components/AppShell";
 import Spotlight from "../src/components/Spotlight";
+import FloatingShapes from "../src/components/FloatingShapes";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -75,6 +77,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       {/* Browser extensions (e.g. converters, translators) add attributes to <body>; don't treat that as a hydration error */}
       <body className="bg-mesh relative isolate flex min-h-full flex-col text-ink w-full max-w-full overflow-x-clip" suppressHydrationWarning>
         <div id="page-pattern-layer" aria-hidden="true" />
+        <FloatingShapes />
         <LanguageProvider>
           <SiteFrame>{children}</SiteFrame>
           <AppShell />
