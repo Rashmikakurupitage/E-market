@@ -12,6 +12,7 @@ import FadeImage from './FadeImage';
 import { Lotus } from './Art';
 import API from '../lib/api';
 import { fill, useLanguage } from '../lib/i18n';
+import { districtName } from '../lib/districts';
 import { useHydrated } from '../lib/auth';
 import { getSeller, messengerLink, toWhatsAppNumber, formatPhone, initials } from '../lib/catalog';
 import { profilePhotoUrl } from '../lib/profilePhoto';
@@ -28,8 +29,8 @@ export function trackContactClick(product, platform = 'WHATSAPP') {
 
 export const trackWhatsAppClick = (product) => trackContactClick(product, 'WHATSAPP');
 
-export default function ProductCard({ product, onOpen }) {
-  const { t } = useLanguage();
+export default function ProductCard({ product, onOpen, note = null }) {
+  const { t, lang } = useLanguage();
   const [imageFailed, setImageFailed] = useState(false);
   const { canContact } = useCanContact();
   const router = useRouter();
@@ -165,9 +166,10 @@ export default function ProductCard({ product, onOpen }) {
                 {seller.district && (
                   <p className="flex items-center gap-1 text-xs text-ink/55">
                     <MapPin className="h-3 w-3 text-red-500 shrink-0" />
-                    {seller.district}
+                    {districtName(seller.district, lang)}
                   </p>
                 )}
+                {note && <p className="mt-0.5 text-[11px] font-bold text-leaf sm:text-xs">{note}</p>}
               </div>
               <img src={FLAG_URL} alt="Sri Lanka" loading="lazy" decoding="async" className="hidden h-3.5 w-auto shrink-0 rounded-[2px] shadow-sm sm:block" />
             </div>
