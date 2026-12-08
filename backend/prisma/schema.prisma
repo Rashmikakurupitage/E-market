@@ -231,6 +231,7 @@ model CustomerProfile {
   reviews               ProductReview[]
   sellerReviews         SellerReview[]
   wishlistItems         WishlistItem[]
+  stockAlerts           StockAlert[]
   savedDeliveryName     String?
   savedDeliveryPhone    String?
   savedDeliveryAddress  String?         @db.Text
@@ -272,6 +273,7 @@ model Product {
   orderItems    OrderItem[]
   reviews       ProductReview[]
   wishlistItems WishlistItem[]
+  stockAlerts   StockAlert[]
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 }
@@ -286,6 +288,21 @@ model WishlistItem {
 
   @@unique([customerId, productId])
   @@index([customerId, createdAt])
+}
+
+// "Tell me when this is back in stock". notifiedAt is set when the seller adds stock again;
+// the customer then sees a "Back in stock" notice in their account until they close it.
+model StockAlert {
+  id         String          @id @default(uuid())
+  customerId String
+  customer   CustomerProfile @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime        @default(now())
+  notifiedAt DateTime?
+
+  @@unique([customerId, productId])
+  @@index([productId, notifiedAt])
 }
 
 model ProductReview {

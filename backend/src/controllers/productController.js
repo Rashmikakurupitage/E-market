@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { cleanMessengerUrl } = require('../utils/messengerUrl');
 const { withDiscount, readDiscount } = require('../utils/discount');
+const { releaseStockAlerts } = require('../utils/stockAlerts');
 
 // Up to 5 photos per product. Each one is a web link (https://...) or an uploaded picture sent as a data URL.
 // Uploaded pictures are saved in the database and replaced by the address they are served from.
@@ -566,6 +567,8 @@ exports.setStock = async (req, res) => {
     if (updated.count === 0) return res.status(404).json({ code: 'NOT_FOUND', message: 'Product not found.' });
     const product = await prisma.product.findUnique({ where: { id: String(req.params.id) } });
     res.json({ product: withDiscount(product) });
+    // Customers waiting for this product hear about it once it has stock again
+    if (stock === null || stock > 0) releaseStockAlerts([product.id]);
   } catch (error) {
     console.error('SET_PRODUCT_STOCK_ERROR:', error);
     res.status(500).json({ message: 'Could not update product stock.' });
