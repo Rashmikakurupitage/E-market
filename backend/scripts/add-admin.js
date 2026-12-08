@@ -8,6 +8,8 @@ require('dotenv').config();
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const prisma = require('../src/config/db');
+const personalData = require('../src/utils/personalData');
+const { encryptExistingPersonalData } = require('../src/utils/encryptExistingPersonalData');
 
 // Same rules as the website (authController.js)
 const NIC_PATTERN = /^(\d{9}[VX]|\d{12})$/;
@@ -46,11 +48,14 @@ async function main() {
     return;
   }
 
+  // Older rows must be encrypted first, or their phone/email/NIC would not be found below
+  await encryptExistingPersonalData(() => {});
+
   const taken = await prisma.user.findFirst({
-    where: { OR: [{ email: { equals: email, mode: 'insensitive' } }, { phone }] }
+    where: { OR: [{ emailHash: personalData.emailLookup(email) }, { phoneHash: personalData.phoneLookup(phone) }] }
   });
   if (taken) return fail('this email or phone number is already used by another account.');
-  if (await prisma.adminProfile.findUnique({ where: { nicNumber } })) {
+  if (await prisma.adminProfile.findUnique({ where: { nicNumberHash: personalData.nicLookup(nicNumber) } })) {
     return fail('this NIC number already has an admin account.');
   }
 

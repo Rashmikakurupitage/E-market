@@ -10,6 +10,7 @@ const { scanNicImage } = require('../utils/nicOcr');
 const { sendLoginCode, explainMailError, isEmailConfigured } = require('../utils/mailer');
 const { setSessionCookie, clearSessionCookies } = require('../utils/authCookies');
 const auditLog = require('../utils/auditLog');
+const personalData = require('../utils/personalData');
 
 // Phone/email + password login: after this many wrong passwords in a row the account is paused for a while.
 // This stops someone guessing passwords slowly from many different internet addresses.
@@ -309,8 +310,8 @@ exports.register = async (req, res) => {
     const existingUsers = await prisma.user.findMany({
       where: {
         OR: [
-          ...phoneLookupValues(phone).map((value) => ({ phone: value })),
-          ...(email ? [{ email: { equals: email, mode: 'insensitive' } }] : [])
+          ...(phoneLookupValues(phone).length ? [{ phoneHash: personalData.phoneLookup(phone) }] : []),
+          ...(email ? [{ emailHash: personalData.emailLookup(email) }] : [])
         ]
       },
       select: { id: true, email: true, emailVerifiedAt: true }
@@ -436,8 +437,8 @@ exports.login = async (req, res) => {
     }
 
     const accountFilters = identifier.includes('@')
-      ? [{ email: { equals: identifier.toLowerCase(), mode: 'insensitive' } }]
-      : phoneLookupValues(identifier).map((value) => ({ phone: value }));
+      ? [{ emailHash: personalData.emailLookup(identifier.toLowerCase()) }]
+      : phoneLookupValues(identifier).length ? [{ phoneHash: personalData.phoneLookup(identifier) }] : [];
     if (accountFilters.length === 0) {
       return res.status(400).json({ code: 'INVALID_CREDENTIALS', message: 'Phone/email or password is incorrect.' });
     }
@@ -516,13 +517,13 @@ const maskEmail = (email) => {
 const findByEmailAndNic = (role, profile) => (email, nicNumber) => {
   const nicFilter = profile === 'sellerProfile'
     ? { OR: [{ nicNumber: { equals: nicNumber, mode: 'insensitive' } }, ...(nicVault.isValidNic(nicNumber) ? [{ nicHash: nicVault.hash(nicNumber) }] : [])] }
-    : { nicNumber: { equals: nicNumber, mode: 'insensitive' } };
+    : { nicNumberHash: personalData.nicLookup(nicNumber) };
 
   return prisma.user.findFirst({
     where: {
       role,
       removedAt: null,
-      email: { equals: email, mode: 'insensitive' },
+      emailHash: personalData.emailLookup(email),
       [profile]: { is: nicFilter }
     },
     include: { [profile]: true, profilePhoto: { select: { updatedAt: true } } }
@@ -671,7 +672,7 @@ const verifyKey = (userId) => `verify:${userId}`;
 
 const findUnverifiedUser = (email) =>
   prisma.user.findFirst({
-    where: { email: { equals: email, mode: 'insensitive' }, role: { in: SELF_SERVICE_ROLES }, emailVerifiedAt: null, removedAt: null },
+    where: { emailHash: personalData.emailLookup(email), role: { in: SELF_SERVICE_ROLES }, emailVerifiedAt: null, removedAt: null },
     include: { sellerProfile: true, customerProfile: true }
   });
 
@@ -686,7 +687,7 @@ exports.verifyEmail = async (req, res) => {
 
     const user = await findUnverifiedUser(email);
     if (!user) {
-      const alreadyVerified = await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' }, emailVerifiedAt: { not: null } }, select: { id: true } });
+      const alreadyVerified = await prisma.user.findFirst({ where: { emailHash: personalData.emailLookup(email), emailVerifiedAt: { not: null } }, select: { id: true } });
       return res.status(alreadyVerified ? 409 : 400).json({ code: alreadyVerified ? 'ALREADY_VERIFIED' : 'WRONG_CODE', message: alreadyVerified ? 'This email is already verified. Please log in.' : 'The code is not valid.' });
     }
 
@@ -764,7 +765,7 @@ const resetKey = (userId) => `reset:${userId}`;
 const findResettableUser = async (email, role) => {
   const roleFilter = role && ['CUSTOMER', 'SELLER'].includes(role) ? { role } : { role: { in: ['CUSTOMER', 'SELLER'] } };
   const user = await prisma.user.findFirst({
-    where: { email: { equals: email, mode: 'insensitive' }, ...roleFilter, removedAt: null },
+    where: { emailHash: personalData.emailLookup(email), ...roleFilter, removedAt: null },
     include: { sellerProfile: true, customerProfile: true }
   });
   return user && !user.sellerProfile?.removedAt ? user : null;
@@ -789,7 +790,7 @@ exports.requestPasswordReset = async (req, res) => {
 
     // Find the user by original registered email
     let user = await prisma.user.findFirst({
-      where: { email: { equals: email, mode: 'insensitive' }, ...roleFilter, removedAt: null },
+      where: { emailHash: personalData.emailLookup(email), ...roleFilter, removedAt: null },
       include: { sellerProfile: true, customerProfile: true }
     });
 
@@ -800,7 +801,7 @@ exports.requestPasswordReset = async (req, res) => {
     // If not found in the selected role, check if registered in the other role
     if (!user) {
       const otherUser = await prisma.user.findFirst({
-        where: { email: { equals: email, mode: 'insensitive' }, role: { in: ['CUSTOMER', 'SELLER'] }, removedAt: null },
+        where: { emailHash: personalData.emailLookup(email), role: { in: ['CUSTOMER', 'SELLER'] }, removedAt: null },
         include: { sellerProfile: true, customerProfile: true }
       });
 
@@ -1048,7 +1049,7 @@ exports.updatePhone = async (req, res) => {
 
     if (
       phone !== normalizeSriLankanPhone(user.phone) &&
-      (await prisma.user.findFirst({ where: { phone: { in: phoneLookupValues(phone) }, NOT: { id: user.id } } }))
+      (await prisma.user.findFirst({ where: { phoneHash: personalData.phoneLookup(phone), NOT: { id: user.id } } }))
     ) {
       return res.status(400).json({ code: 'PHONE_TAKEN', message: 'මෙම දුරකථන අංකය වෙනත් ගිණුමක් භාවිත කරයි.' });
     }
@@ -1080,7 +1081,7 @@ exports.requestEmailChangeCode = async (req, res) => {
       return res.status(400).json({ code: 'SAME_EMAIL', message: 'මෙය දැනටමත් ඔබේ email ලිපිනයයි.' });
     }
     const taken = await prisma.user.findFirst({
-      where: { email: { equals: newEmail, mode: 'insensitive' }, NOT: { id: user.id } }
+      where: { emailHash: personalData.emailLookup(newEmail), NOT: { id: user.id } }
     });
     if (taken) {
       return res.status(400).json({ code: 'EMAIL_TAKEN', message: 'මෙම email ලිපිනය වෙනත් ගිණුමක් භාවිත කරයි.' });
@@ -1157,7 +1158,7 @@ exports.verifyEmailChange = async (req, res) => {
 
     // Someone may have registered with this address while the code was on its way
     const taken = await prisma.user.findFirst({
-      where: { email: { equals: pending, mode: 'insensitive' }, NOT: { id: userId } }
+      where: { emailHash: personalData.emailLookup(pending), NOT: { id: userId } }
     });
     if (taken) {
       return res.status(400).json({ code: 'EMAIL_TAKEN', message: 'මෙම email ලිපිනය වෙනත් ගිණුමක් භාවිත කරයි.' });
