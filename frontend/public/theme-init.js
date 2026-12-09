@@ -1,9 +1,6 @@
 try {
   var themeDocument = document.documentElement;
   var themeStorage = localStorage;
-  if (themeStorage.getItem("lang")) {
-    themeStorage.removeItem("lang");
-  }
   var savedTheme = themeStorage.getItem("lw-theme");
   var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
   if (savedTheme === "dark" || (!savedTheme && prefersDark)) {
