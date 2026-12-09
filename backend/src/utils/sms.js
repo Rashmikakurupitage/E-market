@@ -19,6 +19,7 @@ function toInternational(phone) {
   return /^7\d{8}$/.test(local) ? `94${local}` : null;
 }
 
+const SITE = 'Lanka Women E-Market';
 const masked = (number) => `94*****${String(number).slice(-3)}`;
 const isUnicode = (text) => /[^\x00-\x7F]/.test(text);
 
@@ -36,31 +37,58 @@ const PROVIDERS = { notifylk: sendWithNotifyLk };
 
 const isSmsEnabled = () => getProvider() === 'log' || Boolean(PROVIDERS[getProvider()]);
 
-// Returns true when the message was handed to the SMS company
-async function sendSms(phone, message) {
+// What happened to one message: 'sent' (handed to the SMS company), 'logged' (no SMS company yet, printed in
+// the server log), 'off', 'bad-number' or 'failed'
+async function deliverSms(phone, message) {
   const provider = getProvider();
   const to = toInternational(phone);
-  if (!to || !message || provider === 'off') return false;
+  if (!to) return 'bad-number';
+  if (!message || provider === 'off') return 'off';
   try {
     if (provider === 'log') {
       console.info(`[SMS not sent: no SMS company set up yet] to ${masked(to)}: ${message}`);
-      return false;
+      return 'logged';
     }
     const send = PROVIDERS[provider];
     if (!send) {
       console.warn(`SMS_PROVIDER "${provider}" is not supported. Use notifylk, log or off.`);
-      return false;
+      return 'failed';
     }
     await send(to, message.slice(0, 600));
-    return true;
+    return 'sent';
   } catch (error) {
     console.warn(`SMS_FAILED to ${masked(to)}: ${error.message}`);
-    return false;
+    return 'failed';
   }
 }
 
+// Returns true when the message was handed to the SMS company
+async function sendSms(phone, message) {
+  return (await deliverSms(phone, message)) === 'sent';
+}
+
+// Password reset codes by SMS, for people who have no email.
+// A real SMS company is needed on the hosted site. While SMS_PROVIDER=log, codes are printed in the server log, which
+// is only allowed in local development (on the hosted site that would put working codes in the log).
+const canSendResetCodes = () => {
+  const provider = getProvider();
+  if (PROVIDERS[provider]) return true;
+  return provider === 'log' && process.env.NODE_ENV !== 'production';
+};
+
+const RESET_TEXT = {
+  si: (code, minutes) => `${SITE}: ඔබේ මුරපදය වෙනස් කිරීමේ කේතය ${code}. මිනිත්තු ${minutes}ක් වලංගුයි. මෙය කිසිවෙකුට නොකියන්න.`,
+  ta: (code, minutes) => `${SITE}: உங்கள் கடவுச்சொல் மாற்றக் குறியீடு ${code}. ${minutes} நிமிடங்கள் செல்லும். இதை யாரிடமும் சொல்லாதீர்கள்.`,
+  en: (code, minutes) => `${SITE}: Your password reset code is ${code}. It works for ${minutes} minutes. Never share it with anyone.`,
+};
+
+// Returns 'sent', 'logged' or a failure ('off', 'bad-number', 'failed')
+function sendPasswordResetCode(phone, code, minutes, lang) {
+  if (!canSendResetCodes()) return Promise.resolve('off');
+  return deliverSms(phone, (RESET_TEXT[lang] || RESET_TEXT.si)(code, minutes));
+}
+
 // --- Order messages (short, so they fit in one or two SMS) ---
-const SITE = 'Lanka Women E-Market';
 const ORDER_TEXT = {
   si: {
     placed: (o) => `${SITE}: ඔබේ ඇණවුම ${o.reference} ලැබුණා. ${o.seller} ඉක්මනින් තහවුරු කරයි.`,
@@ -111,4 +139,4 @@ function smsSellerNewOrder(order, sellerPhone, lang = 'si') {
   sendSms(sellerPhone, textFor(lang).seller(orderFacts(order)));
 }
 
-module.exports = { sendSms, smsOrderUpdate, smsSellerNewOrder, isSmsEnabled, toInternational, getProvider };
+module.exports = { sendSms, sendPasswordResetCode, canSendResetCodes, maskPhone: (phone) => (toInternational(phone) ? masked(toInternational(phone)) : null), smsOrderUpdate, smsSellerNewOrder, isSmsEnabled, toInternational, getProvider };
