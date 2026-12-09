@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CircleAlert, CircleCheck, CheckCircle2, KeyRound, LoaderCircle, Mail, ShieldCheck, Terminal } from 'lucide-react';
+import { CircleAlert, CircleCheck, CheckCircle2, KeyRound, LoaderCircle, Mail, MessageSquareText, ShieldCheck, Terminal } from 'lucide-react';
 import API from '../../src/lib/api';
 import { fill, useLanguage } from '../../src/lib/i18n';
 import { isStrongPassword } from '../../src/lib/catalog';
@@ -15,7 +15,7 @@ import { PageArt } from '../../src/components/Art';
 
 function ForgotPassword() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const f = t.forgot || {};
   const r = t.register || {};
   const as = useAccountType();
@@ -32,6 +32,7 @@ function ForgotPassword() {
   const [error, setError] = useState('');
   const [sentTo, setSentTo] = useState('');
   const [emailed, setEmailed] = useState(true);
+  const [viaSms, setViaSms] = useState(false);
   const [resendIn, setResendIn] = useState(0);
   const [loading, setLoading] = useState(false);
 
@@ -66,7 +67,13 @@ function ForgotPassword() {
     );
   };
 
-  // Step 1: Send the 6-digit OTP code to the user's original registered Gmail
+  // The account is found by phone number (works for everyone) or by email
+  const identity = () => {
+    const value = email.trim();
+    return value.includes('@') ? { email: value } : { phone: value.replace(/[\s-]/g, '') };
+  };
+
+  // Step 1: Send the 6-digit code by SMS to the phone, or to the registered email
   const handleSendCode = async (event) => {
     event?.preventDefault();
     setError('');
@@ -74,19 +81,22 @@ function ForgotPassword() {
 
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      setError(f.errors?.MISSING_DETAILS || 'Please enter your registered email address.');
+      setError(f.errors?.MISSING_DETAILS || 'Enter your phone number or email.');
       return;
     }
 
     setLoading(true);
     try {
       const response = await API.post('/auth/forgot-password', {
-        email: cleanEmail,
+        ...identity(),
         role: as === 'seller' ? 'SELLER' : 'CUSTOMER',
+        lang,
       });
 
-      // Code successfully sent to original registered email
-      const verifiedEmail = response.data.email || cleanEmail;
+      // Code sent by SMS to the phone, or to the registered email
+      const sentBySms = response.data.via === 'sms';
+      setViaSms(sentBySms);
+      const verifiedEmail = sentBySms ? cleanEmail : response.data.email || cleanEmail;
       setEmail(verifiedEmail);
       setSentTo(response.data.sentTo || verifiedEmail);
       setEmailed(response.data.emailed !== false);
@@ -126,7 +136,7 @@ function ForgotPassword() {
     setLoading(true);
     try {
       const response = await API.post('/auth/verify-reset-code', {
-        email: email.trim(),
+        ...identity(),
         code: cleanCode,
         role: as === 'seller' ? 'SELLER' : 'CUSTOMER',
       });
@@ -163,7 +173,7 @@ function ForgotPassword() {
     setLoading(true);
     try {
       await API.post('/auth/reset-password', {
-        email: email.trim(),
+        ...identity(),
         code: code.trim(),
         resetToken: resetToken || undefined,
         newPassword: password,
@@ -233,18 +243,18 @@ function ForgotPassword() {
 
               <Field
                 id="email"
-                label={r.email || 'Email Address'}
+                label={f.identifier || 'Phone number or email'}
                 required
               >
                 <input
                   id="email"
-                  type="email"
+                  type="text"
                   required
-                  autoComplete="email"
+                  autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className={inputClass(false)}
-                  placeholder="name@example.com"
+                  placeholder="0771234567 / name@example.com"
                   autoFocus
                 />
               </Field>
@@ -276,7 +286,7 @@ function ForgotPassword() {
               {/* Email summary capsule */}
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs text-slate-700">
                 <div className="flex items-center gap-2 truncate">
-                  <Mail className="h-4 w-4 shrink-0 text-slate-400" />
+                  {viaSms ? <MessageSquareText className="h-4 w-4 shrink-0 text-slate-400" /> : <Mail className="h-4 w-4 shrink-0 text-slate-400" />}
                   <span className="truncate">
                     {f.resettingFor || 'Resetting password for:'} <strong className="font-bold text-slate-900">{email}</strong>
                   </span>
@@ -291,7 +301,22 @@ function ForgotPassword() {
               </div>
 
               {/* Delivery notification */}
-              {emailed ? (
+              {viaSms && emailed ? (
+                <div role="status" className="flex items-start gap-3 rounded-xl bg-brand-50 p-3.5 ring-1 ring-brand-100 text-sm text-slate-700">
+                  <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />
+                  <div>
+                    <p>
+                      {f.smsSentTo || 'We sent a 6-digit code by SMS to'} <strong className="text-slate-900">{sentTo}</strong>
+                    </p>
+                    <span className="mt-1 block text-xs text-slate-500">{f.smsWait || 'The SMS can take up to a minute to arrive.'}</span>
+                  </div>
+                </div>
+              ) : viaSms ? (
+                <div role="status" className="flex items-start gap-3 rounded-xl bg-amber-50 p-3.5 text-sm text-amber-900 ring-1 ring-amber-200">
+                  <Terminal className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <p>{f.smsNotSent || 'No SMS was sent (no SMS company set up yet). Check the backend terminal for the code.'}</p>
+                </div>
+              ) : emailed ? (
                 <div role="status" className="flex items-start gap-3 rounded-xl bg-brand-50 p-3.5 ring-1 ring-brand-100 text-sm text-slate-700">
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />
                   <div>

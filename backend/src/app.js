@@ -98,13 +98,27 @@ if (process.env.NODE_ENV !== 'production') {
   }
 }
 
-const createRateLimiter = (limit, windowMs) => rateLimit({
+const createRateLimiter = (limit, windowMs, skip = () => false) => rateLimit({
   windowMs,
   limit,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  skip: (req) => req.method === 'OPTIONS',
+  skip: (req) => req.method === 'OPTIONS' || skip(req),
   message: { code: 'RATE_LIMITED', message: 'Too many requests. Please try again later.' },
+});
+
+// Behind a reverse proxy (nginx, a load balancer, Cloudflare) every visitor seems to come from the proxy's address
+// unless TRUST_PROXY_HOPS is set. Then all visitors share ONE rate limit and the whole site gets "Too many requests".
+let proxyWarningShown = Boolean(proxyHops);
+app.use((req, res, next) => {
+  if (!proxyWarningShown && req.headers['x-forwarded-for']) {
+    proxyWarningShown = true;
+    console.warn(
+      'WARNING: requests arrive through a proxy (X-Forwarded-For is set) but TRUST_PROXY_HOPS is not set. ' +
+      'All visitors will share one rate limit. Set TRUST_PROXY_HOPS in backend/.env (usually 1) and restart.'
+    );
+  }
+  next();
 });
 
 // Middlewares
@@ -135,7 +149,11 @@ app.use('/api', (req, res, next) => {
 
 // Routes
 app.use('/api', createRateLimiter(600, 15 * 60 * 1000));
-app.use('/api/auth', createRateLimiter(60, 15 * 60 * 1000));
+// Every page asks /auth/csrf and /auth/me, so those don't count here. The login, code and password routes keep their
+// own stricter limits (authRoutes.js), and each account locks itself after 10 wrong passwords.
+// Many phones on one mobile network share one internet address, so this limit can't be too small.
+const isPageCheck = (req) => req.method === 'GET' && (req.path === '/csrf' || req.path === '/me');
+app.use('/api/auth', createRateLimiter(200, 15 * 60 * 1000, isPageCheck));
 app.use('/api', require('./middlewares/csrfProtection'));
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);

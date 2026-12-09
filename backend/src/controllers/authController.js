@@ -11,6 +11,7 @@ const { sendLoginCode, explainMailError, isEmailConfigured } = require('../utils
 const { setSessionCookie, clearSessionCookies } = require('../utils/authCookies');
 const auditLog = require('../utils/auditLog');
 const personalData = require('../utils/personalData');
+const sms = require('../utils/sms');
 
 // Phone/email + password login: after this many wrong passwords in a row the account is paused for a while.
 // This stops someone guessing passwords slowly from many different internet addresses.
@@ -752,68 +753,71 @@ exports.resendVerification = async (req, res) => {
   }
 };
 
-// --- Forgot password: an emailed code lets a customer or seller choose a new password ---
+// --- Forgot password: a 6-digit code by email, or by SMS for people who have no email ---
 
 // Reset codes are kept apart from login codes
 const resetKey = (userId) => `reset:${userId}`;
 
+// The account is found by email or by phone number (the phone works for everyone, with or without email)
+const readResetIdentity = (body = {}) => {
+  const email = String(body.email || '').trim().toLowerCase();
+  if (email) return { email };
+  const phone = normalizeSriLankanPhone(body.phone);
+  if (phone) return { phone };
+  return body.phone ? { invalidPhone: true } : {};
+};
+const resetLookup = (identity) =>
+  identity.email ? { emailHash: personalData.emailLookup(identity.email) } : { phoneHash: personalData.phoneLookup(identity.phone) };
+
 // Customers and sellers only (admins use their own login). Removed accounts cannot reset.
-const findResettableUser = async (email, role) => {
+const findResettableUser = async (identity, role) => {
+  if (!identity.email && !identity.phone) return null;
   const roleFilter = role && ['CUSTOMER', 'SELLER'].includes(role) ? { role } : { role: { in: ['CUSTOMER', 'SELLER'] } };
   const user = await prisma.user.findFirst({
-    where: { emailHash: personalData.emailLookup(email), ...roleFilter, removedAt: null },
+    where: { ...resetLookup(identity), ...roleFilter, removedAt: null },
     include: { sellerProfile: true, customerProfile: true }
   });
   return user && !user.sellerProfile?.removedAt ? user : null;
 };
 
-// Step 1 - email a 6-digit code to the original registered email
+// Step 1 - send a 6-digit code to the registered email, or by SMS to the registered phone
 exports.requestPasswordReset = async (req, res) => {
   try {
-    const email = String(req.body?.email || '').trim().toLowerCase();
+    const identity = readResetIdentity(req.body);
+    const byPhone = Boolean(identity.phone);
     const requestedRole = req.body?.role ? String(req.body.role).toUpperCase() : null;
 
-    if (!email) {
-      return res.status(400).json({ code: 'MISSING_DETAILS', message: 'Enter your email address.' });
+    if (identity.invalidPhone) {
+      return res.status(400).json({ code: 'INVALID_PHONE', message: 'Enter a valid Sri Lankan phone number.' });
     }
-    if (!isEmailConfigured()) {
+    if (!identity.email && !identity.phone) {
+      return res.status(400).json({ code: 'MISSING_DETAILS', message: 'Enter your phone number or email address.' });
+    }
+    if (!byPhone && !isEmailConfigured()) {
       return res.status(503).json({ code: 'SMTP_NOT_CONFIGURED', message: 'Email delivery is not configured on the server.' });
     }
-
-    const roleFilter = requestedRole && ['CUSTOMER', 'SELLER'].includes(requestedRole)
-      ? { role: requestedRole }
-      : { role: { in: ['CUSTOMER', 'SELLER'] } };
-
-    // Find the user by original registered email
-    let user = await prisma.user.findFirst({
-      where: { emailHash: personalData.emailLookup(email), ...roleFilter, removedAt: null },
-      include: { sellerProfile: true, customerProfile: true }
-    });
-
-    if (user?.sellerProfile?.removedAt) {
-      user = null;
+    if (byPhone && !sms.canSendResetCodes()) {
+      return res.status(503).json({ code: 'SMS_NOT_CONFIGURED', message: 'Codes by SMS are not set up yet. Please contact the Ministry to reset your password.' });
     }
+
+    let user = await findResettableUser(identity, requestedRole);
 
     // If not found in the selected role, check if registered in the other role
     if (!user) {
-      const otherUser = await prisma.user.findFirst({
-        where: { emailHash: personalData.emailLookup(email), role: { in: ['CUSTOMER', 'SELLER'] }, removedAt: null },
-        include: { sellerProfile: true, customerProfile: true }
-      });
-
-      if (otherUser && !otherUser.sellerProfile?.removedAt) {
+      const otherUser = await findResettableUser(identity, null);
+      if (otherUser) {
         const correctRoleName = otherUser.role === 'SELLER' ? 'Seller' : 'Customer';
         return res.status(400).json({
           code: 'WRONG_ROLE',
           role: correctRoleName,
-          message: `This email is registered as a ${correctRoleName}. Please switch to the ${correctRoleName} tab above.`
+          message: `This ${byPhone ? 'phone number' : 'email'} is registered as a ${correctRoleName}. Please switch to the ${correctRoleName} tab above.`
         });
       }
-
-      // If user provided a different or unregistered email
       return res.status(404).json({
-        code: 'ACCOUNT_NOT_FOUND',
-        message: 'No registered account found with this email. You can only recover your account through the original email address you registered with.'
+        code: byPhone ? 'PHONE_NOT_FOUND' : 'ACCOUNT_NOT_FOUND',
+        message: byPhone
+          ? 'No account is registered with this phone number.'
+          : 'No registered account found with this email. You can only recover your account through the original email address you registered with.'
       });
     }
 
@@ -823,6 +827,25 @@ exports.requestPasswordReset = async (req, res) => {
     }
     if (issued.error === 'TOO_MANY_CODES') {
       return res.status(429).json({ code: issued.error });
+    }
+
+    if (byPhone) {
+      const lang = ['si', 'ta', 'en'].includes(req.body?.lang) ? req.body.lang : 'si';
+      const result = await sms.sendPasswordResetCode(user.phone, issued.code, issued.expiresInMinutes, lang);
+      if (result !== 'sent' && result !== 'logged') {
+        otpStore.discard(resetKey(user.id));
+        return res.status(502).json({ code: 'SMS_FAILED', message: 'Could not send the SMS. Please try again later.' });
+      }
+      return res.json({
+        success: true,
+        message: 'A 6-digit code has been sent by SMS.',
+        via: 'sms',
+        sentTo: sms.maskPhone(user.phone),
+        // false only in local development, where the code is printed in the backend terminal
+        emailed: result === 'sent',
+        expiresInMinutes: issued.expiresInMinutes,
+        resendAfterSeconds: issued.resendAfterSeconds
+      });
     }
 
     let delivery;
@@ -849,6 +872,7 @@ exports.requestPasswordReset = async (req, res) => {
     return res.json({
       success: true,
       message: 'A 6-digit verification code has been sent to your registered Gmail.',
+      via: 'email',
       sentTo: maskEmail(user.email),
       email: user.email,
       emailed: delivery.emailed,
@@ -865,15 +889,15 @@ exports.requestPasswordReset = async (req, res) => {
 // Step 2 - verify whether the 6-digit OTP code is correct before showing the new password form
 exports.verifyPasswordResetCode = async (req, res) => {
   try {
-    const email = String(req.body?.email || '').trim();
+    const identity = readResetIdentity(req.body);
     const code = String(req.body?.code || '').trim();
     const role = req.body?.role ? String(req.body.role).toUpperCase() : null;
 
-    if (!email || !/^\d{6}$/.test(code)) {
+    if ((!identity.email && !identity.phone) || !/^\d{6}$/.test(code)) {
       return res.status(400).json({ code: 'WRONG_CODE', message: 'Enter the 6-digit code.' });
     }
 
-    const user = await findResettableUser(email, role);
+    const user = await findResettableUser(identity, role);
     if (!user) {
       return res.status(400).json({ code: 'WRONG_CODE', message: 'The code is not valid. Please ask for a new one.' });
     }
@@ -886,7 +910,8 @@ exports.verifyPasswordResetCode = async (req, res) => {
     // Generate a temporary JWT reset token valid for 15 minutes
     const resetToken = jwt.sign(
       // sessionVersion makes the token work only once: saving a new password increases it
-      { userId: user.id, email: user.email, purpose: 'PASSWORD_RESET', sessionVersion: user.sessionVersion },
+      // via: a code sent by email also proves the email address is the person's own
+      { userId: user.id, purpose: 'PASSWORD_RESET', sessionVersion: user.sessionVersion, via: identity.email ? 'email' : 'sms' },
       process.env.JWT_SECRET,
       { expiresIn: '15m' }
     );
@@ -906,9 +931,10 @@ exports.verifyPasswordResetCode = async (req, res) => {
 // Step 3 - check the resetToken (or code fallback) and save the new password
 exports.resetPassword = async (req, res) => {
   try {
-    const email = String(req.body?.email || '').trim();
+    const identity = readResetIdentity(req.body);
     const code = String(req.body?.code || '').trim();
     const resetToken = req.body?.resetToken;
+    let provedEmail = Boolean(identity.email);
     const newPassword = req.body?.newPassword;
 
     if (!isStrongPassword(newPassword)) {
@@ -928,6 +954,7 @@ exports.resetPassword = async (req, res) => {
           return res.status(400).json({ code: 'INVALID_TOKEN', message: 'Invalid or expired session. Please request a new code.' });
         }
         decodedSessionVersion = decoded.sessionVersion ?? 0;
+        provedEmail = decoded.via !== 'sms';
         user = await prisma.user.findFirst({
           where: { id: decoded.userId, removedAt: null },
           include: { sellerProfile: true, customerProfile: true }
@@ -939,10 +966,10 @@ exports.resetPassword = async (req, res) => {
         return res.status(400).json({ code: 'CODE_EXPIRED', message: 'Verification session expired. Please request a new code.' });
       }
     } else {
-      if (!email || !/^\d{6}$/.test(code)) {
+      if ((!identity.email && !identity.phone) || !/^\d{6}$/.test(code)) {
         return res.status(400).json({ code: 'WRONG_CODE', message: 'Enter the 6-digit code.' });
       }
-      user = await findResettableUser(email);
+      user = await findResettableUser(identity);
       const result = user ? otpStore.verify(resetKey(user.id), code) : 'WRONG_CODE';
       if (result !== 'OK') {
         return res.status(400).json({ code: result, message: 'The code is not valid. Please ask for a new one.' });
@@ -958,7 +985,8 @@ exports.resetPassword = async (req, res) => {
       where: { id: user.id },
       data: {
         passwordHash: await bcrypt.hash(newPassword, 10),
-        emailVerifiedAt: user.emailVerifiedAt || new Date(),
+        // Only a code that went to the email proves the email is theirs; an SMS code proves the phone
+        emailVerifiedAt: user.emailVerifiedAt || (provedEmail && user.email ? new Date() : null),
         sessionVersion: { increment: 1 },
         failedLoginCount: 0,
         lockedUntil: null
