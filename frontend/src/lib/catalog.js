@@ -53,11 +53,16 @@ export const SAMPLE_PRODUCTS = [
   },
 ];
 
-export function withSampleProducts(products) {
-  if (!Array.isArray(products) || products.length === 0) return SAMPLE_PRODUCTS;
+// The example products are only for building the site on a computer (npm run dev). On the hosted site they
+// are never shown: they are not real, and their WhatsApp number is not a seller's.
+// To show them on a test site anyway, set NEXT_PUBLIC_SHOW_SAMPLE_PRODUCTS=true before `npm run build`.
+export const SHOW_SAMPLE_PRODUCTS =
+  process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_SHOW_SAMPLE_PRODUCTS === 'true';
 
-  const productIds = new Set(products.map((product) => String(product.id)));
-  return [...products, ...SAMPLE_PRODUCTS.filter((product) => !productIds.has(String(product.id)))];
+// Real products when there are any. Examples are never mixed in with real products.
+export function withSampleProducts(products) {
+  if (Array.isArray(products) && products.length > 0) return products;
+  return SHOW_SAMPLE_PRODUCTS ? SAMPLE_PRODUCTS : [];
 }
 
 // "Soma's Spice Hub" -> "SS"

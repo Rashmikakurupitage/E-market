@@ -101,5 +101,9 @@ router.get('/me', authMiddleware, me);
 router.patch('/update-phone', authMiddleware, updatePhone);
 router.post('/request-email-change', authMiddleware, emailChangeCodeLimiter, requestEmailChangeCode);
 router.post('/verify-email-change', authMiddleware, authAttemptLimiter, verifyEmailChange);
+// The "My contact details" box on the account and seller dashboard pages uses these addresses
+router.patch('/me/phone', authMiddleware, updatePhone);
+router.post('/me/email/request-code', authMiddleware, emailChangeCodeLimiter, requestEmailChangeCode);
+router.post('/me/email/verify-code', authMiddleware, authAttemptLimiter, verifyEmailChange);
 
 module.exports = router;

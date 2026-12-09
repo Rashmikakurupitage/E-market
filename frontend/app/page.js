@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import API from '../src/lib/api';
 import { useLanguage, fill } from '../src/lib/i18n';
-import { CATEGORIES, SAMPLE_PRODUCTS, getSeller, withSampleProducts } from '../src/lib/catalog';
+import { CATEGORIES, getSeller, withSampleProducts } from '../src/lib/catalog';
 import ProductCard from '../src/components/ProductCard';
 import SearchAutocomplete from '../src/components/SearchAutocomplete';
 import VoiceSearchButton from '../src/components/VoiceSearchButton';
@@ -230,7 +230,7 @@ function HeroTitle({ overVideo = false }) {
 export default function Home() {
   const { t, lang } = useLanguage();
   const h = t.home;
-  const [products, setProducts] = useState(SAMPLE_PRODUCTS);
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [searchCategory, setSearchCategory] = useState('all');

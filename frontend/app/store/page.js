@@ -9,7 +9,7 @@ import {
 import API from '../../src/lib/api';
 import { useLanguage, fill } from '../../src/lib/i18n';
 import { useSession, useHydrated } from '../../src/lib/auth';
-import { CATEGORIES, SAMPLE_PRODUCTS, formatDate, formatPrice, getSeller, initials, messengerLink, whatsappOrderLink, withSampleProducts } from '../../src/lib/catalog';
+import { CATEGORIES, SHOW_SAMPLE_PRODUCTS, formatDate, formatPrice, getSeller, initials, messengerLink, whatsappOrderLink, withSampleProducts } from '../../src/lib/catalog';
 import ProductCard, { trackContactClick } from '../../src/components/ProductCard';
 import SearchAutocomplete from '../../src/components/SearchAutocomplete';
 import VoiceSearchButton from '../../src/components/VoiceSearchButton';
@@ -478,7 +478,7 @@ export default function StorePage() {
         const hasLiveProducts = Array.isArray(fetched) && fetched.length > 0;
         const list = withSampleProducts(fetched);
         setProducts(list);
-        setStatus(hasLiveProducts ? 'ready' : 'examples');
+        setStatus(hasLiveProducts || !SHOW_SAMPLE_PRODUCTS ? 'ready' : 'examples');
         setSavedCopyAt(null);
         if (hasLiveProducts) saveCatalog(fetched);
       })
@@ -489,8 +489,8 @@ export default function StorePage() {
           setSavedCopyAt(saved.savedAt);
           return;
         }
-        setProducts(SAMPLE_PRODUCTS);
-        setStatus('examples');
+        setProducts(withSampleProducts([]));
+        setStatus(SHOW_SAMPLE_PRODUCTS ? 'examples' : 'ready');
       });
     return () => {
       ignore = true;
@@ -531,8 +531,8 @@ export default function StorePage() {
     if (!id) return;
     const found = products.find((item) => String(item.id) === id);
     if (!found) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     addRecentProduct(found.id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelected(found);
   }, [hydrated, status, products, session]);
 
