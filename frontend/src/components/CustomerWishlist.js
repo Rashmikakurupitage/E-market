@@ -10,6 +10,7 @@ import { addToCart, openCart } from '../lib/cart';
 import { flyToCart } from '../lib/flyToCart';
 import { forgetWishlistItem } from '../lib/saved';
 import { StockAlertButton } from './SaveProductButtons';
+import { photoSize } from '../lib/photoSize';
 
 export default function CustomerWishlist({ onAuthError }) {
   const { t } = useLanguage();
@@ -103,7 +104,7 @@ export default function CustomerWishlist({ onAuthError }) {
                 {product.images?.[0]
                   ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={product.images[0]} alt="" className="h-full w-full object-cover" />
+                    <img src={photoSize(product.images[0], 240)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   )
                   : <Package className="h-6 w-6 text-ink/25" />}
               </span>

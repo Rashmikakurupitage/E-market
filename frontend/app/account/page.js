@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LoaderCircle, CircleAlert, RefreshCw, ShoppingBag, UserRound, LayoutDashboard, ClipboardList, Flag, Settings, Heart, Phone, Mail } from 'lucide-react';
+import { CircleAlert, RefreshCw, ShoppingBag, UserRound, LayoutDashboard, ClipboardList, Flag, Settings, Heart, Phone, Mail } from 'lucide-react';
 import API from '../../src/lib/api';
 import { useLanguage, fill } from '../../src/lib/i18n';
 import { useSession, useHydrated, clearSession, updateSessionUser, homePathFor } from '../../src/lib/auth';
@@ -20,6 +20,7 @@ import CustomerOverview from '../../src/components/CustomerOverview';
 import CustomerWishlist from '../../src/components/CustomerWishlist';
 import CustomerOrderAlerts from '../../src/components/CustomerOrderAlerts';
 import { BackInStockNotices } from '../../src/components/SaveProductButtons';
+import PageSkeleton from '../../src/components/PageSkeleton';
 
 const isAuthError = (err) => [401, 403].includes(err.response?.status);
 
@@ -54,6 +55,17 @@ export default function Account() {
   const [user, setUser] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [section, setSection] = useState('overview');
+
+  // /account#orders (the installed app's "My orders" shortcut, links in SMS) opens that part straight away
+  useEffect(() => {
+    const openFromHash = () => {
+      const wanted = window.location.hash.slice(1);
+      if (['orders', 'wishlist', 'complaints', 'settings'].includes(wanted)) setSection(wanted);
+    };
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+    return () => window.removeEventListener('hashchange', openFromHash);
+  }, []);
 
   const contactUpdated = useCallback((updatedUser) => {
     setUser(updatedUser);
@@ -102,12 +114,7 @@ export default function Account() {
 
   if (status === 'loading' || !isCustomer) {
     return (
-      <main className="flex flex-1 items-center justify-center px-4 py-20">
-        <p className="flex items-center gap-3 text-sm font-medium text-slate-500">
-          <LoaderCircle className="h-5 w-5 animate-spin text-brand-600" />
-          {c.loading}
-        </p>
-      </main>
+      <PageSkeleton page="account" />
     );
   }
 

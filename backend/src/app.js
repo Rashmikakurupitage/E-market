@@ -1,4 +1,5 @@
 const express = require('express');
+const compression = require('compression');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
@@ -123,6 +124,8 @@ app.use((req, res, next) => {
 
 // Middlewares
 app.disable('x-powered-by');
+// Smaller replies on slow mobile data: product lists and other text are gzip-compressed (photos are already compressed)
+app.use(compression());
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
   frameguard: { action: 'deny' },

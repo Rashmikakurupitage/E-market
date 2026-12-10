@@ -12,6 +12,7 @@ import { DISTRICTS, formatPrice } from '../../../src/lib/catalog';
 import { clearCart, groupBySeller, removeFromCart, updateCartProductSnapshots, useCart } from '../../../src/lib/cart';
 import { Field, inputClass, primaryButtonClass } from '../../../src/components/form';
 import { PageArt, Sparkle, Squiggle } from '../../../src/components/Art';
+import { photoSize } from '../../../src/lib/photoSize';
 
 // Same rule as the backend (orderController.js)
 const PHONE_PATTERN = /^(?:\+94|94|0)\d{9}$/;
@@ -72,7 +73,7 @@ function Summary({ groups, total, count }) {
                 <li key={item.id} className="flex items-center gap-3">
                   <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-sand">
                     {item.image ? (
-                      <img src={item.image} alt="" className="h-full w-full object-cover" />
+                      <img src={photoSize(item.image, 240)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                       <Package className="m-3 h-6 w-6 text-ink/25" />
                     )}

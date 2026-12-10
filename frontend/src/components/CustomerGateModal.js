@@ -7,6 +7,7 @@ import Portal from './Portal';
 import { useLanguage } from '../lib/i18n';
 import { getSeller } from '../lib/catalog';
 import PriceTag from './DiscountBadge';
+import { photoSize } from '../lib/photoSize';
 
 export default function CustomerGateModal({ isOpen, onClose, product }) {
   const router = useRouter();
@@ -59,7 +60,7 @@ export default function CustomerGateModal({ isOpen, onClose, product }) {
   };
 
   const seller = product ? getSeller(product) : null;
-  const image = product?.images?.[0];
+  const image = photoSize(product?.images?.[0], 480);
 
   return (
     <Portal>
