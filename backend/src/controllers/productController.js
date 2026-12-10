@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { cleanMessengerUrl } = require('../utils/messengerUrl');
 const { withDiscount, readDiscount } = require('../utils/discount');
 const { releaseStockAlerts } = require('../utils/stockAlerts');
+const { resizedPhoto } = require('../utils/photoSizes');
 
 // Up to 5 photos per product. Each one is a web link (https://...) or an uploaded picture sent as a data URL.
 // Uploaded pictures are saved in the database and replaced by the address they are served from.
@@ -195,9 +196,19 @@ exports.getProductImage = async (req, res) => {
     const row = await prisma.productImage.findUnique({ where: { id } });
     const match = row && PHOTO_DATA_URL.exec(row.data);
     if (!match) return res.status(404).json({ message: 'Not found.' });
-    res.set('Content-Type', match[1]);
+    const original = Buffer.from(match[2], 'base64');
     res.set('Cache-Control', 'public, max-age=31536000, immutable');
-    res.send(Buffer.from(match[2], 'base64'));
+    // ?w=480 asks for a smaller copy (product cards, lists); the answer depends on whether the browser takes WebP
+    if (req.query.w) {
+      res.set('Vary', 'Accept');
+      const small = await resizedPhoto(id, original, req.query.w, req.get('accept'));
+      if (small) {
+        res.set('Content-Type', small.type);
+        return res.send(small.buffer);
+      }
+    }
+    res.set('Content-Type', match[1]);
+    res.send(original);
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Server error.' });

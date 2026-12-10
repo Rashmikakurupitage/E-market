@@ -3,7 +3,7 @@
 //   Personal pages (account, dashboard, admin, login) are never stored.
 // - The app's own files are cached for speed; product photos are kept (up to a limit) so saved products show their pictures.
 // - API calls always go to the network. The Store keeps its own saved product list (src/lib/offlineCatalog.js).
-const VERSION = 'v2';
+const VERSION = 'v3';
 const STATIC_CACHE = `lw-static-${VERSION}`;
 const PAGE_CACHE = `lw-pages-${VERSION}`;
 const IMAGE_CACHE = `lw-images-${VERSION}`;

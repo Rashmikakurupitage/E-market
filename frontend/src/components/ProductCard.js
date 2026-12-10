@@ -18,6 +18,7 @@ import { getSeller, messengerLink, toWhatsAppNumber, formatPhone, initials } fro
 import { profilePhotoUrl } from '../lib/profilePhoto';
 import { HeartButton, StockAlertButton } from './SaveProductButtons';
 import { addRecentProduct } from '../lib/recentProducts';
+import { photoSize } from '../lib/photoSize';
 
 const FLAG_URL = 'https://upload.wikimedia.org/wikipedia/commons/1/11/Flag_of_Sri_Lanka.svg';
 
@@ -53,7 +54,7 @@ export default function ProductCard({ product, onOpen, note = null }) {
   const seller = getSeller(product);
   const sellerPhoto = profilePhotoUrl(seller);
   const example = !product.sellerId;
-  const image = product.images?.[0];
+  const image = photoSize(product.images?.[0], 480);
   const outOfStock = product.stock === 0;
   const whatsapp = example || outOfStock ? '' : toWhatsAppNumber(seller.whatsappNo);
   const messenger = example || outOfStock ? null : messengerLink(product);

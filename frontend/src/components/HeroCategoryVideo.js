@@ -2,18 +2,23 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, SkipForward, VolumeX } from 'lucide-react';
+import { useSlowConnection } from '../lib/network';
 
 export default function HeroCategoryVideo({ clips, playLabel, pauseLabel, nextLabel, mutedLabel, className, children }) {
   const videoRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
+  // On 2G/3G or with Data saver on, show the still picture and only play when the person taps Play
+  const slow = useSlowConnection();
+  const [startedByTap, setStartedByTap] = useState(false);
+  const autoplay = !slow || startedByTap;
   const activeClip = clips[activeIndex];
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !playing) return;
+    if (!video || !playing || !autoplay) return;
     video.play().catch(() => setPlaying(false));
-  }, [activeClip.src, playing]);
+  }, [activeClip.src, playing, autoplay]);
 
   const nextClip = () => setActiveIndex((index) => (index + 1) % clips.length);
 
@@ -21,6 +26,7 @@ export default function HeroCategoryVideo({ clips, playLabel, pauseLabel, nextLa
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
+      setStartedByTap(true);
       try {
         await video.play();
         setPlaying(true);
@@ -39,9 +45,10 @@ export default function HeroCategoryVideo({ clips, playLabel, pauseLabel, nextLa
         ref={videoRef}
         key={activeClip.src}
         src={activeClip.src}
+        poster={activeClip.poster}
         muted
         playsInline
-        preload="metadata"
+        preload={autoplay ? 'metadata' : 'none'}
         onPlay={() => setPlaying(true)}
         onPause={(event) => {
           if (!event.currentTarget.ended) setPlaying(false);
@@ -64,12 +71,12 @@ export default function HeroCategoryVideo({ clips, playLabel, pauseLabel, nextLa
         <button
           type="button"
           onClick={togglePlayback}
-          aria-label={playing ? pauseLabel : playLabel}
-          aria-pressed={playing}
+          aria-label={playing && autoplay ? pauseLabel : playLabel}
+          aria-pressed={playing && autoplay}
           className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-slate-950/55 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-slate-950/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          {playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
-          <span className="sr-only">{playing ? pauseLabel : playLabel}</span>
+          {playing && autoplay ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
+          <span className="sr-only">{playing && autoplay ? pauseLabel : playLabel}</span>
         </button>
       </div>
 

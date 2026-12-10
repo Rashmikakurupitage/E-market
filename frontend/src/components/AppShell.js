@@ -3,12 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Download, House, LifeBuoy, Store, UserRound, Wifi, WifiOff, X } from 'lucide-react';
+import { House, LifeBuoy, Store, UserRound, Wifi, WifiOff } from 'lucide-react';
 import { useLanguage } from '../lib/i18n';
 import { homePathFor, useSession } from '../lib/auth';
 import CartDrawer from './CartDrawer';
-
-const DISMISS_KEY = 'lw-install-dismissed';
+import { InstallBanner, InstallGuide, UpdateToast } from './InstallApp';
 
 // Registers the service worker (production only, so development is never served from a cache)
 function ServiceWorker() {
@@ -17,85 +16,6 @@ function ServiceWorker() {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }, []);
   return null;
-}
-
-const INSTALL_TEXT = {
-  en: { title: 'Install the app', body: 'Add Women E-Market to your home screen.', ios: 'Tap Share, then "Add to Home Screen".', button: 'Install' },
-  si: { title: 'යෙදුම ස්ථාපනය කරන්න', body: 'Women E-Market ඔබේ මුල් තිරයට එක් කරන්න.', ios: 'Share ඔබා "Add to Home Screen" තෝරන්න.', button: 'ස්ථාපනය' },
-  ta: { title: 'செயலியை நிறுவுங்கள்', body: 'Women E-Market ஐ முகப்புத் திரையில் சேர்க்கவும்.', ios: 'Share ஐத் தட்டி "Add to Home Screen" ஐத் தேர்ந்தெடுக்கவும்.', button: 'நிறுவு' },
-};
-
-// "Install the app" banner: Android/Chrome offers it directly; iPhones get a hint to use Share > Add to Home Screen
-function InstallBanner() {
-  const { lang } = useLanguage();
-  const [promptEvent, setPromptEvent] = useState(null);
-  const [iosHint, setIosHint] = useState(false);
-  const [dismissed, setDismissed] = useState(true);
-
-  useEffect(() => {
-    let was = false;
-    try {
-      was = Boolean(localStorage.getItem(DISMISS_KEY));
-    } catch {
-      // storage blocked: the banner may show again next visit
-    }
-    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDismissed(was || Boolean(standalone));
-    setIosHint(ios);
-
-    const onPrompt = (event) => {
-      event.preventDefault();
-      setPromptEvent(event);
-    };
-    const onInstalled = () => setDismissed(true);
-    window.addEventListener('beforeinstallprompt', onPrompt);
-    window.addEventListener('appinstalled', onInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt);
-      window.removeEventListener('appinstalled', onInstalled);
-    };
-  }, []);
-
-  if (dismissed || (!promptEvent && !iosHint)) return null;
-  const text = INSTALL_TEXT[lang] || INSTALL_TEXT.en;
-
-  const close = () => {
-    setDismissed(true);
-    try {
-      localStorage.setItem(DISMISS_KEY, '1');
-    } catch {
-      // ignore
-    }
-  };
-  const install = async () => {
-    if (!promptEvent) return;
-    promptEvent.prompt();
-    await promptEvent.userChoice.catch(() => {});
-    setPromptEvent(null);
-    close();
-  };
-
-  return (
-    <div role="dialog" aria-label={text.title} className="app-install fixed inset-x-3 z-[55] flex items-center gap-3 rounded-[22px] bg-ink p-3 text-white shadow-2xl lg:hidden">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-magenta">
-        <Download className="h-5 w-5" />
-      </span>
-      <div className="min-w-0 flex-1 text-xs leading-snug">
-        <p className="text-sm font-bold">{text.title}</p>
-        <p className="text-white/75">{promptEvent ? text.body : text.ios}</p>
-      </div>
-      {promptEvent && (
-        <button type="button" onClick={install} className="shrink-0 rounded-full bg-white px-4 py-2 text-xs font-bold text-ink">
-          {text.button}
-        </button>
-      )}
-      <button type="button" onClick={close} aria-label="Close" className="shrink-0 rounded-full p-1.5 text-white/60 hover:text-white">
-        <X className="h-4 w-4" />
-      </button>
-    </div>
-  );
 }
 
 // A small strip at the top when the phone loses its connection, and a short "Back online" when it returns
@@ -178,6 +98,8 @@ export default function AppShell() {
       {/* The cart drawer lives here so it also opens on account pages (they have no site header) */}
       <CartDrawer />
       <InstallBanner />
+      <InstallGuide />
+      <UpdateToast />
     </>
   );
 }

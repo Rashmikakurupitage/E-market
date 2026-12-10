@@ -371,6 +371,11 @@ model Order {
   trackingNumber      String?
   trackingUrl         String?
   estimatedDeliveryAt DateTime?
+  // When each step happened (shown on the customer's tracking timeline; empty for orders made before Dec 2026)
+  confirmedAt         DateTime?
+  shippedAt           DateTime?
+  deliveredAt         DateTime?
+  cancelledAt         DateTime?
   note                String?
   // Language for SMS order updates (si, ta or en): the site language the customer used when ordering
   language            String          @default("si")

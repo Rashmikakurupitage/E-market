@@ -37,6 +37,7 @@ import { loadCatalog, saveCatalog } from '../../src/lib/offlineCatalog';
 import { addToCart, openCart } from '../../src/lib/cart';
 import { flyToCart } from '../../src/lib/flyToCart';
 import { morphPhoto } from '../../src/lib/morph';
+import { photoSize } from '../../src/lib/photoSize';
 
 const FLAG_URL = 'https://upload.wikimedia.org/wikipedia/commons/1/11/Flag_of_Sri_Lanka.svg';
 
@@ -229,7 +230,7 @@ function QuickView({ product, onClose, morphed = false }) {
         {/* On computers the photo stays in view while the details beside it scroll */}
         <div className="qv-photo relative aspect-square bg-sand md:sticky md:top-0 md:aspect-auto md:h-[min(92vh,680px)] md:min-h-[460px] md:self-start">
           {image ? (
-            <img src={image} alt={product.title} decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+            <img src={photoSize(image, 800)} alt={product.title} decoding="async" className="absolute inset-0 h-full w-full object-cover" />
           ) : (
             <span className="absolute inset-0 flex items-center justify-center text-ink/20">
               <Package className="h-16 w-16" />

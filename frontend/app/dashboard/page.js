@@ -8,7 +8,6 @@ import {
   Package,
   MessageCircle,
   TrendingUp,
-  LoaderCircle,
   CircleAlert,
   X,
   Tag,
@@ -48,6 +47,7 @@ import { Lotus, PageArt } from '../../src/components/Art';
 import DashboardSidebar from '../../src/components/DashboardSidebar';
 import SellerInsights from '../../src/components/SellerInsights';
 
+import PageSkeleton from '../../src/components/PageSkeleton';
 const isAuthError = (err) => [401, 403].includes(err.response?.status);
 
 // Seller account + their products with WhatsApp click counts
@@ -277,11 +277,8 @@ export default function DashboardPage() {
 
   if (status === 'loading' || !loggedIn) {
     return (
-      <div className="flex min-h-screen flex-1 items-center justify-center bg-slate-50 px-4 py-20 dark:bg-slate-950">
-        <p className="flex items-center gap-3 text-sm font-medium text-slate-500 dark:text-slate-400">
-          <LoaderCircle className="h-5 w-5 animate-spin text-magenta" />
-          {d.loading}
-        </p>
+      <div className="flex min-h-screen flex-1 bg-slate-50 dark:bg-slate-950">
+        <PageSkeleton page="dashboard" />
       </div>
     );
   }

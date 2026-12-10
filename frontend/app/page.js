@@ -354,6 +354,8 @@ export default function Home() {
   ];
   const heroVideoClips = CATEGORIES.map((category) => ({
     src: HERO_CATEGORY_VIDEO[category],
+    // A still picture shows at once (and instead of the video on slow mobile data)
+    poster: HERO_CATEGORY_VIDEO[category].replace('/videos/', '/videos/posters/').replace('.mp4', '.jpg'),
     label: t.categories[category] || category,
     category,
   }));

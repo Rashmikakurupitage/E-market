@@ -13,9 +13,11 @@ import ConfirmDialog from './ConfirmDialog';
 import { ComplaintDialog, ComplaintStatusBadge, useMyComplaints } from './Complaints';
 import ReviewModal from './ReviewModal';
 import Reveal from './Reveal';
+import OrderTimeline from './OrderTimeline';
 import WhatsAppIcon from './WhatsAppIcon';
 import { addToCart, openCart } from '../lib/cart';
 import { flyToCart } from '../lib/flyToCart';
+import { photoSize } from '../lib/photoSize';
 
 const STATUS_LOOK = {
   PENDING: { icon: Clock, className: 'bg-turmeric/25 text-ink ring-turmeric/50' },
@@ -24,9 +26,6 @@ const STATUS_LOOK = {
   DELIVERED: { icon: PackageCheck, className: 'bg-leaf/15 text-leaf ring-leaf/30' },
   CANCELLED: { icon: XCircle, className: 'bg-ink/5 text-ink/50 ring-ink/10' },
 };
-
-// The steps an order goes through, for the progress line
-const FLOW = ['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED'];
 
 // What the seller can do next with an order (same rules as the backend)
 const SELLER_NEXT = {
@@ -50,33 +49,6 @@ export function OrderStatusBadge({ status }) {
   );
 }
 
-// Four dots joined by a line: placed → confirmed → shipped → delivered
-function Progress({ status }) {
-  const { t } = useLanguage();
-  if (status === 'CANCELLED') return null;
-  const reached = FLOW.indexOf(status);
-  return (
-    <ol className="mt-4 grid grid-cols-4" aria-label={t.orders.status[status]}>
-      {FLOW.map((step, index) => {
-        const done = index <= reached;
-        return (
-          <li key={step} className="relative flex flex-col items-center text-center">
-            {index > 0 && (
-              <span aria-hidden="true" className={`absolute right-1/2 top-2.5 h-0.5 w-full ${index <= reached ? 'bg-magenta' : 'bg-ink/10'}`} />
-            )}
-            <span className={`relative z-10 flex h-5 w-5 items-center justify-center rounded-full ring-4 ring-white ${done ? 'bg-magenta text-white' : 'bg-ink/10'}`}>
-              {done && <CircleCheck className="h-3 w-3" />}
-            </span>
-            <span className={`mt-1.5 text-[10px] font-semibold leading-tight sm:text-[11px] ${done ? 'text-ink' : 'text-ink/40'}`}>
-              {t.orders.status[step]}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 function ItemList({ items, isDelivered, onReviewProduct }) {
   const { t } = useLanguage();
   return (
@@ -86,7 +58,7 @@ function ItemList({ items, isDelivered, onReviewProduct }) {
           <div className="flex min-w-0 items-center gap-3">
             <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-sand">
               {item.image ? (
-                <img src={item.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                <img src={photoSize(item.image, 240)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
               ) : (
                 <Package className="m-3 h-6 w-6 text-ink/25" />
               )}
@@ -362,7 +334,7 @@ export function CustomerOrders({ onAuthError }) {
                   )}
                 </p>
 
-                <Progress status={order.status} />
+                <OrderTimeline order={order} />
                 <ShipmentDetails order={order} labels={o} lang={lang} />
                 <ItemList
                   items={order.items}
@@ -584,7 +556,7 @@ export function SellerOrders({ onAuthError }) {
                     )}
                   </div>
 
-                  <Progress status={order.status} />
+                  <OrderTimeline order={order} compact />
                   <ShipmentDetails order={order} labels={o} lang={lang} />
                   {editingShipmentId === order.id && (
                     <ShipmentForm

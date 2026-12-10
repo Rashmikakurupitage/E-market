@@ -10,6 +10,7 @@ import { closeCart, groupBySeller, removeFromCart, setCartQuantity, useCart, use
 import QuantityStepper from './QuantityStepper';
 import { Sparkle } from './Art';
 import Portal from './Portal';
+import { photoSize } from '../lib/photoSize';
 
 // The cart, sliding in from the right. Opened from the header's bag button and after "Add to cart".
 export default function CartDrawer() {
@@ -88,7 +89,7 @@ export default function CartDrawer() {
                       <li key={item.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
                         <span className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-sand">
                           {item.image ? (
-                            <img src={item.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                            <img src={photoSize(item.image, 240)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                           ) : (
                             <span className="flex h-full w-full items-center justify-center text-ink/25">
                               <Package className="h-6 w-6" />

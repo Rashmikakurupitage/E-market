@@ -249,7 +249,7 @@ exports.cancelMyOrder = async (req, res) => {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      const changed = await tx.order.updateMany({ where: { id: order.id, status: 'PENDING' }, data: { status: 'CANCELLED' } });
+      const changed = await tx.order.updateMany({ where: { id: order.id, status: 'PENDING' }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
       if (changed.count !== 1) return null;
       await restoreOrderStock(tx, order.id);
       return tx.order.findUnique({
@@ -284,6 +284,9 @@ exports.getSellerOrders = async (req, res) => {
   }
 };
 
+// The column that records when an order reached each status
+const STEP_TIME = { CONFIRMED: 'confirmedAt', SHIPPED: 'shippedAt', DELIVERED: 'deliveredAt', CANCELLED: 'cancelledAt' };
+
 // 5. The seller moves an order along: confirm, ship, mark delivered, or cancel
 exports.updateOrderStatus = async (req, res) => {
   try {
@@ -312,7 +315,7 @@ exports.updateOrderStatus = async (req, res) => {
     const updated = await prisma.$transaction(async (tx) => {
       const changed = await tx.order.updateMany({
         where: { id: order.id, sellerId: seller.id, status: order.status },
-        data: { status, ...shipmentData },
+        data: { status, ...shipmentData, ...(isTrackingUpdate ? {} : { [STEP_TIME[status]]: new Date() }) },
       });
       if (changed.count !== 1) return null;
       if (status === 'CANCELLED') await restoreOrderStock(tx, order.id);

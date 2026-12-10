@@ -9,6 +9,7 @@ import { joinForSpeech } from '../../src/lib/speech';
 import ListenButton from '../../src/components/ListenButton';
 import Reveal from '../../src/components/Reveal';
 import { PageArt } from '../../src/components/Art';
+import { InstallAppCard } from '../../src/components/InstallApp';
 
 // Hides the site header/footer and on-screen buttons when the manual is printed or saved as PDF
 const PRINT_STYLES = `@media print {
@@ -283,6 +284,11 @@ export default function Support() {
             </Reveal>
           ))}
         </div>
+
+        {/* Install the website as an app on the phone */}
+        <Reveal animation="fade-up" className="mt-8 print:hidden">
+          <InstallAppCard />
+        </Reveal>
 
         {/* User manual */}
         <div className="mt-14 flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between print:mt-0">
